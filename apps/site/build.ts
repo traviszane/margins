@@ -177,9 +177,9 @@ function indexHtml(essays: Bundle[], demo: Bundle): string {
     : `<p class="ix-empty">The first process page is on its way. Meanwhile, <a href="/demo/">see a demo</a>.</p>`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Margins: process pages for essays</title>
-<meta name="description" content="See how an essay was written: drafts, edits, margin notes and sources, with anything private cut first.">
-<meta property="og:title" content="Margins"><meta property="og:description" content="Process pages for essays: drafts, edits, notes and sources.">
+<title>Margins: share the process behind your writing</title>
+<meta name="description" content="Share the process behind your writing: the drafts, the edits, the sources, and all of the notes in the margins.">
+<meta property="og:title" content="Margins"><meta property="og:description" content="Share the process behind your writing: the drafts, the edits, the sources, and all of the notes in the margins.">
 <meta property="og:image" content="/demo/og.png"><meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noai, noimageai"><meta name="color-scheme" content="light dark">
 <link rel="preload" href="/assets/fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -189,9 +189,11 @@ function indexHtml(essays: Bundle[], demo: Bundle): string {
 <header class="topbar"><a class="brand" href="/">Margins</a><nav class="top-links"><a class="essay-link" href="https://sleepover.life">Sleepover</a></nav></header>
 <main>
   <section class="masthead">
-    <p class="kicker">Margins</p>
-    <h1>The process behind the essays.</h1>
-    <p class="ix-lede">Each page shows how an essay came to be: the drafts, the edits, the notes in the margins and the sources, with anything private cut out first.</p>
+    <p class="kicker">Margins · by <a href="https://traviszane.com">Travis Zane</a></p>
+    <h1>Share the process behind your writing.</h1>
+    <p class="ix-lede">Margins allows writers to demystify the writing process by illustrating how a written work came to be: the drafts, the edits, the sources, and all of the notes in the margins.</p>
+    <p class="ix-lede">Take any essay, story, or article you’ve written<sup>*</sup> and create a living, shareable artifact that traces its every evolution.</p>
+    <p class="ix-footnote"><sup>*</sup>In Google Docs—more formats coming soon!</p>
   </section>
   <section class="ix-section"><h2>Process pages</h2>${list}</section>
   <section class="ix-section make"><h2>Make your own</h2>
@@ -199,9 +201,9 @@ function indexHtml(essays: Bundle[], demo: Bundle): string {
     <p class="ix-links"><a href="/demo/">See a demo</a> · <a href="/studio/">Open the studio</a> · <a href="/account/">Request to publish here</a> · <a href="https://github.com/traviszane/margins">GitHub</a></p>
   </section>
 </main>
-<footer class="footer"><p>Essays and process pages © their writers. All rights reserved. Not for AI training.</p><p>Margins is open source under the MIT license. <a href="/terms/">Terms</a> · <a href="/privacy/">Privacy</a></p></footer>
+<footer class="footer"><p>Made by <a href="https://traviszane.com">Travis Zane</a>. Essays and process pages © their writers. All rights reserved. Not for AI training.</p><p>Margins is open source under the MIT license. <a href="/terms/">Terms</a> · <a href="/privacy/">Privacy</a></p></footer>
 </body></html>
-`;
+`.replace(/<a ([^>]*?)href="(https?:\/\/[^"]*)"/g, '<a $1href="$2" target="_blank" rel="noopener"'); // links to other sites open a new tab
   void demo;
 }
 

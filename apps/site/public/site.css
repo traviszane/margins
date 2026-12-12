@@ -16,3 +16,6 @@
 .prose ul { padding-left: 1.2rem; }
 .prose li { margin: .4rem 0; }
 .prose a { color: var(--accent); }
+.masthead .kicker a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.ix-lede sup, .ix-footnote sup { font-size: .65em; line-height: 0; }
+.ix-footnote { font: 400 .85rem/1.5 var(--sans); color: var(--ink-3, var(--ink-2)); margin-top: .75rem; }

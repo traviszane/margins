@@ -95,7 +95,7 @@ export function renderPage(bundle: Bundle, assets: PageAssets): string {
 <header class="topbar">
   <a class="brand" href="${esc(home)}">Margins</a>
   <nav class="top-links">
-    ${e.url ? `<a class="essay-link" href="${esc(e.url)}">Read the essay<span aria-hidden="true"> ↗</span></a>` : ""}
+    ${e.url ? `<a class="essay-link" href="${esc(e.url)}" target="_blank" rel="noopener">Read the essay<span aria-hidden="true"> ↗</span></a>` : ""}
     <button type="button" class="theme-toggle" aria-label="Switch between light and dark" title="Light / dark"><span aria-hidden="true"></span></button>
   </nav>
 </header>
