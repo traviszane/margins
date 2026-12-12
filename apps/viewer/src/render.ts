@@ -23,6 +23,10 @@ export interface PageAssets {
   home?: string;
   /** Optional: allow writers to opt out of the AI-training opt-out. Default true. */
   noAI?: boolean;
+  /** Hosted pages: link to report the page. */
+  report?: string;
+  /** Hosted pages: the writer's profile. */
+  byline?: { name: string; href: string };
 }
 
 export function renderPage(bundle: Bundle, assets: PageAssets): string {
@@ -155,7 +159,7 @@ ${draftHtml(ctx, last, { showChanges: false, margins: true, assetBase: assets.as
 
 <footer class="footer">
   <p>“${esc(e.title)}” and this process page © its author. All rights reserved.${noAI ? " Not for AI training." : ""}</p>
-  <p>Made with <a href="${esc(home)}">Margins</a>, an open-source tool for showing your work.</p>
+  <p>${assets.byline ? `By <a href="${esc(assets.byline.href)}">${esc(assets.byline.name)}</a>. ` : ""}Made with <a href="${esc(home)}">Margins</a>, an open-source tool for showing your work.${assets.report ? ` <a href="${esc(assets.report)}">Report this page</a>` : ""}</p>
 </footer>
 
 <div class="card" role="dialog" aria-modal="false" hidden><button type="button" class="card-close" aria-label="Close">×</button><div class="card-body"></div></div>

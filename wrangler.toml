@@ -1,0 +1,15 @@
+# Cloudflare Pages project for margins.traviszane.com. Static site in dist/ (make build);
+# server code in functions/ → apps/server/src. Free tier only.
+name = "margins"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "margins"
+database_id = "local-dev-placeholder"   # replaced with the real id at deploy
+migrations_dir = "migrations"
+
+[vars]
+MAX_PAGES = "500"
+# Secrets (not in the repo): ADMIN_EMAIL, SESSION_SECRET, GOOGLE_CLIENT_ID. Locally in .dev.vars.

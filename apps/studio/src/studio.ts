@@ -19,6 +19,7 @@ import { DEMO_ABOUT, DEMO_SOURCES_CSV, demoSnapshots } from "../../../samples/de
 import { mergeDriveReplies } from "../../../packages/core/src/parse/drive-comments.js";
 import { downloadRevision, listComments, listRevisions, pickDoc, signIn, type GoogleConfig, type Revision } from "./google.js";
 import { fontCss, svgToPng } from "./png.js";
+import { call, esc as escA, me, signInButton } from "../../account/src/api.js";
 
 declare const MARGINS_GOOGLE: GoogleConfig;
 
@@ -419,6 +420,7 @@ function viewPublish(): string {
       <div><h2>${esc(S.bundle.essay.title)}</h2><p class="hint">${esc(statsLine(S.bundle))}</p></div>
       <div class="actions" id="downloads"><p class="status" role="status">Checking every file for anything you cut…</p></div>
     </div>
+    <div class="pub-host" id="host"></div>
     <iframe id="preview" title="Preview of the process page" sandbox="allow-scripts"></iframe>
   </section>`;
 }
@@ -474,8 +476,51 @@ async function preparePublish() {
     box.innerHTML = `<p class="ok">✓ Checked: nothing you cut appears in any file.</p>
       <button type="button" class="primary" data-act="dl-folder">Download page folder (.zip)</button>
       <button type="button" data-act="dl-single">Download single file (.html)</button>`;
+    const host = $("#host");
+    if (host) host.innerHTML = `<p class="hint">Or host it on Margins at margins.traviszane.com/@you/${esc(bundle.essay.slug)}. Only the page above is sent: no drafts, no cut list.</p><button type="button" data-act="publish">Publish on Margins</button>`;
   } catch (e) {
     box.innerHTML = `<div class="problem" role="alert">${esc((e as Error).message)}</div>`;
+  }
+}
+
+// Hosted publishing: sends only the redacted bundle, its images and the two social images.
+async function publishHosted() {
+  const host = $("#host")!;
+  const say = (html: string) => (host.innerHTML = html);
+  try {
+    let m = await me();
+    if (!m.signedIn) {
+      say(`<p class="hint">Sign in to publish. This only shares your name and email with Margins, not your Drive.</p><div id="pub-signin"></div>`);
+      await signInButton($("#pub-signin")!);
+      m = await me();
+    }
+    const w = m.writer;
+    if (!w || w.status === "rejected") return say(`<p class="hint">Hosting on Margins needs approval. <a href="/account/" target="_blank">Ask to publish</a>, then come back. Your work here is saved in this browser.</p>`);
+    if (w.status === "pending") return say(`<p class="hint">Your request is waiting for approval. Meanwhile you can download the page.</p>`);
+    if (w.status !== "approved") return say(`<p class="hint">Publishing isn’t available for this account. You can download the page and host it yourself.</p>`);
+    say(`<p class="status" role="status">Publishing…</p>`);
+    const a = await viewerAssets();
+    const b64 = (u: Uint8Array) => {
+      let x = "";
+      for (let i = 0; i < u.length; i += 8192) x += String.fromCharCode(...u.subarray(i, i + 8192));
+      return btoa(x);
+    };
+    const bundle = S.bundle!;
+    const res = await call<{ url: string }>("/publish", {
+      body: {
+        bundle,
+        media: S.files.filter((f) => f.path.startsWith("media/")).map((f) => ({ path: f.path, data: b64(f.bytes) })),
+        og: b64(a.pngs.get(socialImageSvg(bundle)) ?? new Uint8Array()),
+        badge: b64(a.pngs.get(badgeSvg(bundle)) ?? new Uint8Array()),
+      },
+    });
+    const badge = `${res.url}badge.png`;
+    say(`<p class="ok">✓ Published at <a href="${escA(res.url)}" target="_blank">${escA(res.url)}</a></p>
+      <p class="hint">For the end of your Substack post: add the badge image <a href="${escA(badge)}" target="_blank">badge.png</a> and link it to the page, or paste this line:</p>
+      <textarea readonly rows="2">See the process: ${escA(res.url)}</textarea>`);
+  } catch (e) {
+    const err = e as Error & { data?: { full?: boolean } };
+    say(`<div class="problem" role="alert">${escA(err.message)}${err.data?.full ? " Use “Download page folder” above." : ""}</div>`);
   }
 }
 
@@ -572,6 +617,8 @@ app.addEventListener("click", async (e) => {
       return render();
     case "save-cuts":
       return download(`${S.meta.slug || "essay"}.margins-cuts.json`, JSON.stringify({ ...S.file, meta: S.meta, about: S.about }, null, 2), "application/json");
+    case "publish":
+      return publishHosted();
     case "dl-folder":
       if (lastDownloads) download(`${S.bundle!.essay.slug}-process.zip`, lastDownloads.folder as BlobPart, "application/zip");
       return;

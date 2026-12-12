@@ -23,11 +23,16 @@ make build    # static site in dist/ (index, /demo/, /<slug>/ for each essays/<s
 make dev      # build + serve dist/ at http://localhost:4321 (demo: /demo/, studio: /studio/)
 make mcp      # start the local MCP server on stdio
 npx tsx scripts/screenshots.ts   # desktop/mobile, light/dark shots into private/screenshots (needs make dev + Chrome)
+npm run build && npm run server  # full site + server + local database at http://localhost:8788
 ```
+
+Local server settings go in `.dev.vars` (gitignored): `GOOGLE_CLIENT_ID`, `SESSION_SECRET` (32+
+random characters), `ADMIN_EMAIL`, and `DEV_LOGIN=1` to allow the fake sign-in button at
+`/account/?dev=someone@example.test` (localhost only; never set in production).
 
 Google connect needs `GOOGLE_CLIENT_ID`, `GOOGLE_API_KEY` and `GOOGLE_APP_ID` (project number) in
 `.env`; the build writes them into the studio page (they are public by design). "Try it with a demo
-essay" works without them. Coming later: hosted publishing and `make publish`.
+essay" works without them.
 
 ## Folder map
 
@@ -43,6 +48,10 @@ essay" works without them. Coming later: hosted publishing and `make publish`.
 | `packages/core/test/` | Vitest suite; `canary.test.ts` is required; `fixtures/` builds .docx in code |
 | `apps/viewer/src/` | Process page: `markup.ts` (shared HTML), `render.ts` (full page), `client/main.ts` (cards, scrubber, compare), `styles.css`, `package.ts` (site page, self-host folder, single file), `badge.ts` |
 | `apps/studio/` | Studio: `src/studio.ts` (versions → review & cut → details → preview & download), `src/google.ts` (sign-in, picker, revisions), `src/png.ts` (social image in the browser) |
+| `apps/server/src/` | Hosted publishing (Cloudflare Pages Functions + D1): `server.ts` (`/api/*`, `/@handle/<slug>/`), `auth.ts` (Google ID token, signed cookie). Re-validates and re-renders every upload; never serves writer HTML |
+| `apps/account/`, `apps/admin/` | Signed-in pages: request to publish, your pages, report a page; admin approvals |
+| `packages/core/src/validate.ts` | `validateBundle()`: rebuilds an uploaded bundle field by field; `checkMedia()` |
+| `functions/`, `migrations/`, `wrangler.toml` | Pages Functions entry, D1 schema, Cloudflare config |
 | `apps/site/` | `build.ts` (site → `dist/`), `og-png.ts` (SVG → PNG with resvg), `public/` |
 | `samples/demo-essay.ts` | Demo essay built through the real redaction pipeline |
 | `scripts/` | `serve.ts` (local static server), `screenshots.ts` |
@@ -95,6 +104,9 @@ essay" works without them. Coming later: hosted publishing and `make publish`.
     file in Google's picker; tests use the demo essay.
 17. **Canary tests must pass** (`packages/core/test/canary.test.ts`). Any new output format (HTML,
     PNG, zip, single-file HTML) must be added to the files those tests scan.
+18. **The server only accepts redacted bundles** and treats them as untrusted: `validateBundle()`,
+    server-side rendering, strict CSP on hosted pages. Writer emails are never shown on any page.
+    Admin is the Google account in the `ADMIN_EMAIL` secret, which is never committed.
 
 ## How `ask()` works
 

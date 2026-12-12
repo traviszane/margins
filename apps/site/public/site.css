@@ -11,3 +11,8 @@
 .ix-empty, .make p { font: 400 1.1rem/1.6 var(--serif); color: var(--ink-2); }
 .ix-links { font: 500 14px/1.6 var(--sans) !important; }
 .ix-links a { color: var(--accent); }
+.prose { font: 400 1.1rem/1.65 var(--serif); color: var(--ink-2); }
+.prose h2 { margin-top: 2rem; }
+.prose ul { padding-left: 1.2rem; }
+.prose li { margin: .4rem 0; }
+.prose a { color: var(--accent); }

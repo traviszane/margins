@@ -87,9 +87,14 @@ export async function buildSite({ includeExports = false } = {}) {
   }
 
   await buildStudio();
+  await buildAppPage("account", "apps/account/src/account.ts", "Your account");
+  await buildAppPage("account/report", "apps/account/src/report.ts", "Report a page");
+  await buildAppPage("admin", "apps/admin/src/admin.ts", "Admin");
 
   writeFileSync(join(DIST, "index.html"), indexHtml(essays.map((e) => e.bundle), demo.bundle));
   writeFileSync(join(DIST, "robots.txt"), ROBOTS);
+  // Only the server's routes run Functions; everything else is static.
+  writeFileSync(join(DIST, "_routes.json"), JSON.stringify({ version: 1, include: ["/api/*", "/@*"], exclude: [] }));
   writeFileSync(join(DIST, "_headers"), HEADERS());
   writeFileSync(join(DIST, "404.html"), notFound());
   cpSync(join(ROOT, "apps/site/public"), DIST, { recursive: true });
@@ -108,14 +113,35 @@ function googleConfig() {
   return { clientId: env.GOOGLE_CLIENT_ID ?? "", apiKey: env.GOOGLE_API_KEY ?? "", appId: env.GOOGLE_APP_ID ?? "" };
 }
 
+async function bundleJs(entry: string): Promise<string> {
+  const out = await esbuild({ entryPoints: [join(ROOT, entry)], bundle: true, minify: true, format: "iife", target: "es2020", write: false, legalComments: "none" });
+  return out.outputFiles[0]!.text;
+}
+
+const googleScript = () => `<script>window.MARGINS_GOOGLE=${JSON.stringify(googleConfig()).replace(/</g, "\\u003c")};</script>`;
+
 async function buildStudio() {
   const dir = join(DIST, "studio");
   mkdirSync(dir, { recursive: true });
-  const js = await esbuild({ entryPoints: [join(ROOT, "apps/studio/src/studio.ts")], bundle: true, minify: true, format: "iife", target: "es2020", write: false, legalComments: "none" });
-  writeFileSync(join(dir, "studio.js"), js.outputFiles[0]!.text);
+  writeFileSync(join(dir, "studio.js"), await bundleJs("apps/studio/src/studio.ts"));
   writeFileSync(join(dir, "studio.css"), readFileSync(join(ROOT, "apps/studio/studio.css")));
-  const html = readFileSync(join(ROOT, "apps/studio/index.html"), "utf8").replace("__GOOGLE__", JSON.stringify(googleConfig()).replace(/</g, "\\u003c"));
+  const html = readFileSync(join(ROOT, "apps/studio/index.html"), "utf8").replace("<script>window.MARGINS_GOOGLE=__GOOGLE__;</script>", googleScript());
   writeFileSync(join(dir, "index.html"), html);
+}
+
+/** Small signed-in pages: /account/, /account/report/, /admin/. */
+async function buildAppPage(path: string, entry: string, title: string) {
+  const dir = join(DIST, path);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "app.js"), await bundleJs(entry));
+  writeFileSync(
+    join(dir, "index.html"),
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${title} · Margins</title><meta name="robots" content="noindex, noai, noimageai"><meta name="color-scheme" content="light dark">
+<link rel="stylesheet" href="/assets/viewer.css"><link rel="stylesheet" href="/studio/studio.css"></head>
+<body class="studio"><header class="topbar"><a class="brand" href="/">Margins</a><span class="top-note"><a href="/studio/">Studio</a> · <a href="/account/">Account</a></span></header>
+<main id="app"><p class="status">Loading…</p></main>${googleScript()}<script src="app.js"></script></body></html>`,
+  );
 }
 
 const HEADERS = () => `/*
@@ -129,6 +155,15 @@ const HEADERS = () => `/*
 /studio/*
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com https://*.gstatic.com https://ssl.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' 'unsafe-inline' https://apis.google.com https://accounts.google.com; frame-src https://docs.google.com https://accounts.google.com https://content.googleapis.com; connect-src 'self' https://www.googleapis.com https://docs.google.com https://*.googleusercontent.com https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
+
+/account/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: https://*.googleusercontent.com https://*.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' 'unsafe-inline' https://accounts.google.com; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+
+/admin/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: https://*.googleusercontent.com https://*.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' 'unsafe-inline' https://accounts.google.com; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  X-Robots-Tag: noindex
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
@@ -161,10 +196,10 @@ function indexHtml(essays: Bundle[], demo: Bundle): string {
   <section class="ix-section"><h2>Process pages</h2>${list}</section>
   <section class="ix-section make"><h2>Make your own</h2>
     <p>Margins is free and open source. Connect a Google Doc, review every draft, cut anything you’d rather keep private, and publish a page like these. Your drafts stay on your computer.</p>
-    <p class="ix-links"><a href="/demo/">See a demo</a> · <a href="/studio/">Open the studio</a> · <a href="https://github.com/traviszane/margins">GitHub</a></p>
+    <p class="ix-links"><a href="/demo/">See a demo</a> · <a href="/studio/">Open the studio</a> · <a href="/account/">Request to publish here</a> · <a href="https://github.com/traviszane/margins">GitHub</a></p>
   </section>
 </main>
-<footer class="footer"><p>Essays and process pages © their writers. All rights reserved. Not for AI training.</p><p>Margins is open source under the MIT license.</p></footer>
+<footer class="footer"><p>Essays and process pages © their writers. All rights reserved. Not for AI training.</p><p>Margins is open source under the MIT license. <a href="/terms/">Terms</a> · <a href="/privacy/">Privacy</a></p></footer>
 </body></html>
 `;
   void demo;

@@ -61,3 +61,10 @@
   .ver { grid-template-columns: minmax(0, 1fr); }
 }
 .sel-bar[hidden] { display: none; }
+.pub-host { margin: 0 0 1rem; display: grid; gap: .5rem; justify-items: start; }
+.pub-host textarea { max-width: 40rem; }
+.panel.wide { max-width: 60rem; }
+.req { border: 1px solid var(--rule); border-radius: 12px; padding: 1rem; margin: .8rem 0; }
+.req blockquote { margin: .5rem 0; padding-left: .8rem; border-left: 2px solid var(--rule); font-family: var(--serif); }
+.list.big { font-size: 15px; }
+.form label input + input { margin-top: .4rem; }

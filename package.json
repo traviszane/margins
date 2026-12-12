@@ -9,13 +9,14 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "vitest run && tsc --noEmit -p .",
+    "test": "vitest run && tsc --noEmit -p . && tsc --noEmit -p tsconfig.server.json",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit -p .",
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.server.json",
     "build": "tsx apps/site/build.ts",
     "build:exports": "tsx apps/site/build.ts --exports",
     "serve": "tsx scripts/serve.ts",
-    "dev": "tsx apps/site/build.ts && tsx scripts/serve.ts"
+    "dev": "tsx apps/site/build.ts && tsx scripts/serve.ts",
+    "server": "wrangler d1 migrations apply margins --local && wrangler pages dev dist --port 8788"
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.12",
@@ -23,6 +24,7 @@
     "fflate": "^0.8.4"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261210.1",
     "@fontsource-variable/inter": "^5.3.1",
     "@fontsource-variable/newsreader": "^5.3.1",
     "@fontsource/inter": "^5.3.1",
@@ -33,6 +35,7 @@
     "playwright-core": "^1.66.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
   }
 }
