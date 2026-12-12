@@ -1,4 +1,4 @@
-"""Every test runs against a temporary config: real prompts/schemas, temp data folder, fake provider."""
+"""Every test runs against a temporary config: real prompts/schemas, temp essays folder, fake provider."""
 
 from __future__ import annotations
 
@@ -27,10 +27,7 @@ batch_size = 2
 prompts = "{REPO / 'prompts'}"
 schemas = "{REPO / 'schemas'}"
 fake_responses = "{REPO / 'prompts' / 'fake'}"
-data = "data"
-input = "data/input/items.jsonl"
-output = "data/output"
-evals = "{REPO / 'evals' / 'examples.jsonl'}"
+essays = "essays"
 """
     )
     return config
@@ -42,5 +39,5 @@ def project(tmp_path, monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     config = write_config(tmp_path)
     monkeypatch.setenv("APP_CONFIG", str(config))
-    (tmp_path / "data" / "input").mkdir(parents=True)
+    (tmp_path / "essays").mkdir()
     return tmp_path

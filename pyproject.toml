@@ -3,16 +3,16 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "app"
+name = "margins"
 version = "0.1.0"
-description = "Starter template: Gemini via one ask() function, an MCP server, a daily job, evals."
+description = "Margins: AI helper and MCP server (Python side). The main app is TypeScript."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
 dependencies = [
     "google-genai",
     "mcp>=2",
-    # Already installed by `mcp`; listed because app.ai imports it directly.
+    # Already installed by `mcp`; listed because margins.ai imports it directly.
     "jsonschema",
 ]
 

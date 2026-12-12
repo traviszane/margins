@@ -3,8 +3,8 @@ import json
 import jsonschema
 import pytest
 
-from app import ai
-from app.providers import PROVIDERS, RateLimitError
+from margins import ai
+from margins.providers import PROVIDERS, RateLimitError
 
 from conftest import write_config
 

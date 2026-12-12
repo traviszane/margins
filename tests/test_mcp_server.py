@@ -1,17 +1,17 @@
 import asyncio
 import json
 
-from app import mcp_server
+from margins import mcp_server
 
 
-def test_get_status_reports_data_files(project):
-    (project / "data" / "input" / "items.jsonl").write_text('{"text": "a"}\n')
-    (project / "data" / "output").mkdir()
-    (project / "data" / "output" / ".gitkeep").write_text("")
+def test_get_status_reports_essay_files(project):
+    (project / "essays" / "my-essay").mkdir()
+    (project / "essays" / "my-essay" / "process.json").write_text('{"text": "a"}\n')
+    (project / "essays" / ".gitkeep").write_text("")
 
     status = mcp_server.get_status()
     assert status["file_count"] == 1  # dotfiles are skipped
-    assert status["files"][0]["path"] == "input/items.jsonl"
+    assert status["files"][0]["path"] == "my-essay/process.json"
     assert status["total_bytes"] == len('{"text": "a"}\n')
 
 

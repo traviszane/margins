@@ -21,3 +21,17 @@ dist/
 
 # Agent-local settings (shared skills in .agents/ are committed)
 .claude/settings.local.json
+
+# Node
+node_modules/
+.vite/
+
+# Margins: drafts and redaction files are private. Only redacted exports are ever committed.
+*.docx
+*.doc
+*.dotx
+*.odt
+*.rtf
+redactions*.json
+*.margins
+# Except the code-built test fixtures, which live in TypeScript, not as .docx files.

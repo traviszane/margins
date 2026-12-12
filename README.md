@@ -1,43 +1,27 @@
-# agent-project-template
+# Margins
 
-A starter template for small AI projects that run for $0 and work in any coding agent.
+Turn an essay's Google Doc history into a beautiful public **process page**: the final essay with
+its drafts, edits, margin notes and sources. Built for writers who want to show their work, without
+showing what they'd rather keep private.
 
-- **One function for AI:** `app.ai.ask(prompt_name, inputs, schema_name)` loads a prompt from
-  `prompts/`, calls Gemini (free tier) or an offline fake, retries on rate limits, and validates
-  JSON output against `schemas/`.
-- **Local MCP server** with an example read-only tool.
-- **Daily job** run by GitHub Actions that commits its output to `data/`.
-- **Evals:** labeled examples plus a scoring script.
-- **Agent-neutral:** instructions in `AGENTS.md`, skills in `.agents/skills/`.
+- **Local-first studio.** Your drafts never leave your computer. You review everything and cut
+  what's private before anything is exported.
+- **Redaction you can trust.** Cuts are applied before anything else is computed, leave no trace,
+  and are checked by tests that hunt for leaked text in every output file.
+- **Static, fast pages** you can host on margins.traviszane.com (by request) or anywhere else.
 
-## Quick start
+> Status: in development. Done: parser, redaction pipeline and canary tests. Next: the process-page
+> viewer, then the studio. See [docs/plan.md](docs/plan.md).
+
+## Develop
 
 ```bash
-git clone https://github.com/<you>/<new-project>.git && cd <new-project>
-make setup
+make setup   # Node 22+, Python 3.11+
 make test
-cp .env.example .env   # then paste your GEMINI_API_KEY into .env
-APP_PROVIDER=gemini make daily
 ```
 
-Without a key, `make daily` uses the offline fake provider. Get a free key at
-https://aistudio.google.com/apikey.
-
-## Open this in any coding agent
-
-All agent instructions live in [AGENTS.md](AGENTS.md).
-
-- **Claude Code:** open the folder (`claude` in it). `CLAUDE.md` imports `AGENTS.md`, and
-  `.claude/skills` points to `.agents/skills`.
-- **Google Antigravity:** open the folder as a workspace. It reads `AGENTS.md` and
-  `.agents/skills/`.
-- **Anything else** (Gemini CLI, Codex, Cursor, ...): open the folder, tell the agent to read
-  `AGENTS.md`, then run `make test`.
-
-## Start a new project from this template
-
-See [.agents/skills/start-new-project/SKILL.md](.agents/skills/start-new-project/SKILL.md), or ask
-your agent to "start a new project from this template".
+All agent instructions live in [AGENTS.md](AGENTS.md) (Claude Code, Antigravity, Gemini CLI, Codex,
+Cursor…).
 
 ## License
 

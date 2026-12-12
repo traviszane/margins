@@ -1,0 +1,26 @@
+{
+  "name": "margins",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Turn an essay's Google Doc history into a public process page. Local-first, redaction-first.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "vitest run && tsc --noEmit -p .",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "^0.9.12",
+    "diff": "^9.0.0",
+    "fflate": "^0.8.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

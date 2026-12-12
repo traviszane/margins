@@ -1,6 +1,6 @@
 import os
 
-from app.config import load_config
+from margins.config import load_config
 
 from conftest import REPO
 
@@ -17,7 +17,7 @@ def test_loads_repo_config():
 def test_app_config_env_and_relative_paths(project):
     config = load_config()
     assert config.root == project
-    assert config.path("output") == project / "data" / "output"
+    assert config.path("essays") == project / "essays"
     assert config.batch_size == 2
 
 

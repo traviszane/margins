@@ -1,0 +1,42 @@
+---
+name: margins-dev
+description: How to run, test and change Margins (the essay process-page tool). Use when working on Margins code, running its tests, debugging a redaction or canary failure, or adding a new output format.
+---
+
+# Working on Margins
+
+Read `AGENTS.md` first. Its Margins rules (10–16) are about privacy and come before anything else.
+
+## Run and test
+
+```bash
+make setup    # once: npm ci, Python venv, pre-commit hook
+make test     # vitest (core + canary), tsc typecheck, pytest; offline, ~5s
+npx vitest packages/core/test/redact.test.ts   # one file, watch mode
+```
+
+The pre-commit hook runs `make test`. Never bypass it (`--no-verify`).
+
+## The pipeline (packages/core)
+
+1. `parseDocx(bytes, { id, label, date, people })` → `Draft` (one per .docx snapshot).
+   Share one `PeopleRegistry` across all drafts of a project.
+2. `parseSourcesFile(text, filename)` → file sources (CSV or Markdown table).
+3. `applyRedactions(project, redactionFile, essayMeta)` → `RedactedProject`, or throws
+   `RedactionError` listing cuts that no longer match. `checkRedactions()` returns the same
+   problems without throwing (for the studio UI).
+4. `buildBundle(redacted)` → `Bundle` (`process.json`); `bundleOutputFiles(bundle)` → files.
+
+## When a canary test fails
+
+`canary.test.ts` prints the file, the secret and the form it was found in (raw, html-text,
+base64, zip entry, png-chunk, squashed…). Find which step put it there; fix the step, never
+the test. If you add a new output (HTML page, PNG, zip, single-file HTML), add it to
+`allOutputs()` in `canary.test.ts` so it gets scanned.
+
+## Adding a fixture case
+
+Fixtures are .docx files built in code (`test/fixtures/docx-builder.ts`), never committed
+binaries (`.gitignore` blocks `.docx`). Add a new canary to `CANARY` in `sample-essay.ts`,
+place it where it must not survive, and add a redaction or visibility rule that should remove it.
+The control test then checks the scanner can see it when nothing is redacted.

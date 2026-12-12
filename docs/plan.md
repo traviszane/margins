@@ -32,7 +32,7 @@ Status: **approved 2026-12-11**, with the changes in §0. Nothing below is built
 | Build | Vite multi-page + a Node build script for per-essay HTML | Output is plain static files in `dist/`. |
 | Tests | Vitest (core, canary), Playwright (viewer/studio smoke + screenshots) | `make test` runs Vitest + Playwright + the template's pytest. |
 | Hosting | Cloudflare Pages, Git integration (builds `main` on push; branches get preview URLs) | Free tier. Custom domain later, after you OK it. |
-| Python | Keep the template's `ask()` + providers + config + their tests, package renamed to `margins`. **Remove** the daily job, its workflow, sample data, evals and example prompts. | You asked to keep the single AI function; nothing calls it on drafts. |
+| Python | Keep the template's `ask()` + providers + config + their tests, package renamed to `margins`. **Remove** the daily job, its workflow, sample data and evals (the `summarize` example stays as the fixture for `ask()`'s tests). | You asked to keep the single AI function; nothing calls it on drafts. |
 
 Commands (all plain `make`, each wraps an npm script):
 
