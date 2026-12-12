@@ -20,11 +20,13 @@ Node 22+, Python 3.11+ and `make`.
 ```bash
 make setup    # npm ci + Python venv + pre-commit hook (runs make test)
 make test     # TypeScript core incl. canary tests, typecheck, Python tests. Offline.
+make build    # static site in dist/ (index, /demo/, /<slug>/ for each essays/<slug>/)
+make dev      # build + serve dist/ at http://localhost:4321 (demo: /demo/)
 make mcp      # start the local MCP server on stdio
+npx tsx scripts/screenshots.ts   # desktop/mobile, light/dark shots into private/screenshots (needs make dev + Chrome)
 ```
 
-Coming in later steps: `make dev` (studio + viewer locally), `make build` (static site in
-`dist/`), `make publish`.
+Coming in later steps: the studio (`/studio/`) and `make publish`.
 
 ## Folder map
 
@@ -38,6 +40,10 @@ Coming in later steps: `make dev` (studio + viewer locally), `make build` (stati
 | `packages/core/src/media.ts` | Strips image metadata (EXIF, XMP, text chunks) byte-level |
 | `packages/core/src/scan.ts` | Searches output files for secrets in every encoding (tests, publish) |
 | `packages/core/test/` | Vitest suite; `canary.test.ts` is required; `fixtures/` builds .docx in code |
+| `apps/viewer/src/` | Process page: `markup.ts` (shared HTML), `render.ts` (full page), `client/main.ts` (cards, scrubber, compare), `styles.css`, `package.ts` (site page, self-host folder, single file), `badge.ts` |
+| `apps/site/` | `build.ts` (site → `dist/`), `og-png.ts` (SVG → PNG with resvg), `public/` |
+| `samples/demo-essay.ts` | Demo essay built through the real redaction pipeline |
+| `scripts/` | `serve.ts` (local static server), `screenshots.ts` |
 | `docs/` | `plan.md`, `google-import.md` (Google API findings), later `how-it-works.md` |
 | `essays/` | Published redacted bundles only (later) |
 | `src/margins/` | Template's Python `ask()` (AI) and MCP server. Never used on drafts. |

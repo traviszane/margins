@@ -152,17 +152,16 @@ function init(bundle: Bundle) {
     essay.innerHTML = draftHtml(ctx, i, { showChanges: i !== last, margins: true, assetBase, skipLeadingTitle: true });
   }
 
-  function setStatus(i: number, from: number) {
+  function setStatus(i: number) {
     if (!status) return;
     const d = bundle.drafts[i]!;
     $(".ds-label", status)!.textContent = d.label;
     $(".ds-date", status)!.textContent = fmtDate(d.date);
     const delta = $(".ds-delta", status)!;
-    if (i === from || i === 0) delta.innerHTML = i === 0 ? `<span>first draft</span>` : "";
+    if (i === 0) delta.innerHTML = `<span>first draft</span>`;
     else {
-      const { added, removed } = diffCounts(bundle.drafts[Math.min(i, from)]!, bundle.drafts[Math.max(i, from)]!);
-      const fwd = i > from;
-      delta.innerHTML = `<span class="plus">+${fwd ? added : removed}</span><span class="minus">−${fwd ? removed : added}</span><span class="vs">vs ${esc(bundle.drafts[from]!.label)}</span>`;
+      const { added, removed } = diffCounts(bundle.drafts[i - 1]!, d);
+      delta.innerHTML = `<span class="plus">+${added}</span><span class="minus">−${removed}</span><span class="vs">since ${esc(bundle.drafts[i - 1]!.label)}</span>`;
     }
     status.dataset.final = String(i === last);
   }
@@ -177,11 +176,11 @@ function init(bundle: Bundle) {
       range.setAttribute("aria-valuetext", `${bundle.drafts[i]!.label}, ${fmtDate(bundle.drafts[i]!.date)}`);
     }
     $$(".ticks li").forEach((li, k) => li.classList.toggle("on", k === i));
-    setStatus(i, from);
+    setStatus(i);
     clearTimeout(animTimer);
     if (!animate || reduceMotion()) return renderDraft(i);
     // Transition: show the word diff with additions fading in and cuts fading out, then settle.
-    essay.innerHTML = draftDiffHtml(bundle.drafts[from]!, bundle.drafts[i]!, "transition");
+    essay.innerHTML = draftDiffHtml(bundle.drafts[from]!, bundle.drafts[i]!, "transition", bundle.essay.title);
     essay.classList.remove("animating");
     void essay.offsetWidth;
     essay.classList.add("animating");
@@ -218,7 +217,7 @@ function init(bundle: Bundle) {
   });
 
   if (range) $$(".ticks li")[last]?.classList.add("on");
-  setStatus(last, last);
+  setStatus(last);
 
   // ---- compare ----
   const form = $<HTMLFormElement>(".compare-controls");
@@ -235,8 +234,8 @@ function init(bundle: Bundle) {
     }
     out.innerHTML =
       layout === "inline"
-        ? draftDiffHtml(a, b, "inline")
-        : `<div class="col"><p class="col-h">${esc(a.label)} · ${fmtDate(a.date)}</p>${draftDiffHtml(a, b, "left")}</div><div class="col"><p class="col-h">${esc(b.label)} · ${fmtDate(b.date)}</p>${draftDiffHtml(a, b, "right")}</div>`;
+        ? draftDiffHtml(a, b, "inline", bundle.essay.title)
+        : `<div class="col"><p class="col-h">${esc(a.label)} · ${fmtDate(a.date)}</p>${draftDiffHtml(a, b, "left", bundle.essay.title)}</div><div class="col"><p class="col-h">${esc(b.label)} · ${fmtDate(b.date)}</p>${draftDiffHtml(a, b, "right", bundle.essay.title)}</div>`;
   }
   form?.addEventListener("change", renderCompare);
   form?.addEventListener("submit", (e) => e.preventDefault());

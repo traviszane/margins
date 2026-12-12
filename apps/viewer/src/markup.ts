@@ -88,16 +88,91 @@ export function draftHtml(ctx: Ctx, di: number, opt: DraftOptions): string {
   let blocks = draft.blocks;
   if (opt.skipLeadingTitle && blocks[0]?.kind === "h1" && blockText(blocks[0]).trim() === ctx.bundle.essay.title.trim()) blocks = blocks.slice(1);
   const notesById = new Map<string, Note>(draft.notes.map((n) => [n.id, n]));
+  const carried = opt.margins ? carriedNotes(ctx, di) : new Map<string, Carried[]>();
+  for (const list of carried.values()) for (const c of list) notesById.set(c.note.id, c.note);
+  noteOrigin = new Map([...carried.values()].flat().map((c) => [c.note.id, c.fromDraft]));
   return blocks
     .map((b) => {
       if (b.kind === "image") return `<div class="para" data-block="${b.id}">${imageHtml(b, opt.assetBase)}</div>`;
       const tag = TAG[b.kind];
       const cls = b.kind === "li" ? ' class="li"' : "";
+      const extra = carried.get(b.id);
+      if (extra) b = { ...b, spans: addNoteRanges(b.spans, extra, opt.showChanges) };
       const text = b.spans.map((s) => spanHtml(s, opt.showChanges, ctx)).join("");
       const margin = opt.margins ? marginHtml(ctx, draft, b, notesById, history.get(b.id) ?? []) : "";
       return `<div class="para${margin ? " has-margin" : ""}" data-block="${b.id}"><${tag}${cls}>${text}</${tag}>${margin}</div>`;
     })
     .join("\n");
+}
+
+// ---------------------------------------------------------------------------
+// Notes left on earlier drafts, carried forward to the passage they were about.
+
+interface Carried {
+  note: Note;
+  quote: string;
+  fromDraft: BundleDraft;
+}
+
+/** Which draft a carried note was originally left on (set per draftHtml call). */
+let noteOrigin = new Map<string, BundleDraft>();
+
+const squish = (t: string) => t.replace(/\s+/g, " ").trim();
+
+/**
+ * For draft `di`, find notes from earlier drafts whose highlighted text still appears in one of
+ * its paragraphs. The same note copied into several snapshots is shown once (its first draft).
+ */
+function carriedNotes(ctx: Ctx, di: number): Map<string, Carried[]> {
+  const out = new Map<string, Carried[]>();
+  const target = ctx.bundle.drafts[di]!;
+  const key = (n: Note) => `${n.personId ?? ""}|${squish(n.body)}`;
+  const seen = new Set(target.notes.map(key));
+  const visible = (b: Block) => squish(b.spans.filter((s) => s.change?.type !== "del").map((s) => s.text).join(""));
+  for (let i = 0; i < di; i++) {
+    const d = ctx.bundle.drafts[i]!;
+    for (const n of d.notes) {
+      if (seen.has(key(n))) continue;
+      const quote = squish(d.blocks.flatMap((b) => b.spans.filter((s) => s.noteIds?.includes(n.id) && s.change?.type !== "del").map((s) => s.text)).join(""));
+      if (quote.length < 3) continue;
+      const block = target.blocks.find((b) => b.kind !== "image" && visible(b).includes(quote));
+      if (!block) continue;
+      seen.add(key(n));
+      out.set(block.id, [...(out.get(block.id) ?? []), { note: n, quote, fromDraft: d }]);
+    }
+  }
+  return out;
+}
+
+/** Mark the first occurrence of each quote in a block's visible text with its note id. */
+function addNoteRanges(spans: Span[], notes: Carried[], showChanges: boolean): Span[] {
+  let out = spans.map((s) => ({ ...s }));
+  for (const c of notes) {
+    const shown = out.map((s) => (!showChanges && s.change?.type === "del" ? "" : s.text));
+    const full = shown.join("");
+    const norm = full.replace(/\s/g, " ");
+    const at = norm.indexOf(c.quote);
+    if (at < 0) continue;
+    const end = at + c.quote.length;
+    const next: Span[] = [];
+    let pos = 0;
+    out.forEach((s, k) => {
+      const len = shown[k]!.length;
+      const a = Math.max(at, pos);
+      const b = Math.min(end, pos + len);
+      if (len === 0 || b <= a) next.push(s);
+      else {
+        const lo = a - pos;
+        const hi = b - pos;
+        if (lo > 0) next.push({ ...s, text: s.text.slice(0, lo) });
+        next.push({ ...s, text: s.text.slice(lo, hi), noteIds: [...(s.noteIds ?? []), c.note.id] });
+        if (hi < s.text.length) next.push({ ...s, text: s.text.slice(hi) });
+      }
+      pos += len;
+    });
+    out = next;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -141,11 +216,13 @@ function marker(id: string, kind: string, data: string, label: string, aria: str
 }
 
 function noteCard(ctx: Ctx, n: Note): string {
+  const from = noteOrigin.get(n.id);
+  const on = from ? ` <span class="on-draft">on ${esc(from.label)}</span>` : "";
   const one = (x: Note, reply: boolean) => {
     const who = x.personId ? ctx.people.get(x.personId) : undefined;
     return `<div class="note${reply ? " reply" : ""}"><p class="note-meta">${who ? `<span class="who">${esc(who)}</span>` : ""}${x.date ? `<span class="when">${fmtDate(x.date)}</span>` : ""}</p><p class="note-body">${esc(x.body)}</p></div>`;
   };
-  return `<p class="card-kicker">Note${n.resolved ? ' <span class="badge">resolved</span>' : ""}</p>${one(n, false)}${n.replies.map((r) => one(r, true)).join("")}`;
+  return `<p class="card-kicker">Note${on}${n.resolved ? ' <span class="badge">resolved</span>' : ""}</p>${one(n, false)}${n.replies.map((r) => one(r, true)).join("")}`;
 }
 
 export function sourceCard(ctx: Ctx, id: string): string {
@@ -182,14 +259,17 @@ export function inlineDiff(a: string, b: string): string {
     .join("");
 }
 
-export function draftPlainParas(d: BundleDraft): string[] {
-  return d.blocks.filter((b) => b.kind !== "image").map((b) => blockText(b));
+/** Accepted text of each paragraph, without the essay's own title line. */
+export function draftPlainParas(d: BundleDraft, title?: string): string[] {
+  const paras = d.blocks.filter((b) => b.kind !== "image").map((b) => blockText(b));
+  if (title && d.blocks[0]?.kind === "h1" && paras[0]?.trim() === title.trim()) paras.shift();
+  return paras;
 }
 
 /** Diff of two drafts, paragraph-aware. mode "inline" | "left" (A with cuts) | "right" (B with additions). */
-export function draftDiffHtml(a: BundleDraft, b: BundleDraft, mode: "inline" | "left" | "right" | "transition"): string {
-  const A = draftPlainParas(a).join("\n\n");
-  const B = draftPlainParas(b).join("\n\n");
+export function draftDiffHtml(a: BundleDraft, b: BundleDraft, mode: "inline" | "left" | "right" | "transition", title?: string): string {
+  const A = draftPlainParas(a, title).join("\n\n");
+  const B = draftPlainParas(b, title).join("\n\n");
   const parts = diffWordsWithSpace(A, B);
   const tagAdd = mode === "transition" ? ['<span class="w-add">', "</span>"] : ["<ins>", "</ins>"];
   const tagDel = mode === "transition" ? ['<span class="w-del">', "</span>"] : ["<del>", "</del>"];

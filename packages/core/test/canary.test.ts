@@ -1,27 +1,56 @@
 // REQUIRED: cut content, hidden content and personal data must not appear in any output file,
 // in any encoding. See docs/plan.md §5.
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { zipSync } from "fflate";
 import { scanForSecrets } from "../src/scan.js";
 import { CANARY, EMAILS, NAMES, sampleDrafts, sampleRedactions } from "./fixtures/sample-essay.js";
 import { NO_REDACTIONS, exportSample } from "./pipeline.js";
-import type { OutputFile } from "../src/types.js";
+import type { Bundle, OutputFile } from "../src/types.js";
+import { socialImageSvg } from "../src/og.js";
+import { badgeSvg } from "../../../apps/viewer/src/badge.js";
+import { selfHostFolder, singleFileHtml, sitePageFiles, type ViewerAssets } from "../../../apps/viewer/src/package.js";
+import { viewerAssets } from "../../../apps/site/build.js";
 
 const ALL_CANARIES = Object.values(CANARY);
 const SECRETS = [...ALL_CANARIES, ...EMAILS, ...NAMES];
 
-/** Every output shape we ship: loose files, a zip of them. (Step 3 adds HTML, PNG and single-file HTML.) */
-function allOutputs(files: OutputFile[]): OutputFile[] {
-  const zip = zipSync(Object.fromEntries(files.map((f) => [f.path, f.bytes])));
-  return [...files, { path: "bundle.zip", bytes: zip }];
+let assets: ViewerAssets;
+beforeAll(async () => {
+  assets = await viewerAssets();
+}, 60_000);
+
+const enc = new TextEncoder();
+const zipOf = (path: string, files: OutputFile[]): OutputFile => ({ path, bytes: zipSync(Object.fromEntries(files.map((f) => [f.path, f.bytes]))) });
+
+/**
+ * Every output shape we ship: the bundle files and a zip of them, the hosted page (HTML, og.png,
+ * badge.png), the self-host folder and its zip, the single-file HTML, and the SVGs behind the images.
+ */
+function allOutputs(bundle: Bundle, files: OutputFile[]): OutputFile[] {
+  const site = sitePageFiles(bundle, files, assets, { assetsBase: "/assets/", home: "/", preload: [] }).map((f) => ({ ...f, path: `site/${f.path}` }));
+  const folder = selfHostFolder(bundle, files, assets).filter((f) => !f.path.startsWith("fonts/")).map((f) => ({ ...f, path: `folder/${f.path}` }));
+  return [
+    ...files,
+    zipOf("bundle.zip", files),
+    ...site,
+    ...folder,
+    zipOf("folder.zip", folder),
+    { path: "single.html", bytes: enc.encode(singleFileHtml(bundle, files, assets)) },
+    { path: "og.svg", bytes: enc.encode(socialImageSvg(bundle)) },
+    { path: "badge.svg", bytes: enc.encode(badgeSvg(bundle)) },
+  ];
 }
 
 describe("canary: redacted export", () => {
   const { files, bundle } = exportSample(sampleRedactions());
-  const outputs = allOutputs(files);
+
+  it("ships every output format (HTML page, images, folder, single file)", () => {
+    const paths = allOutputs(bundle, files).map((f) => f.path);
+    for (const p of ["site/index.html", "site/og.png", "site/badge.png", "folder/index.html", "folder.zip", "single.html"]) expect(paths).toContain(p);
+  });
 
   it("contains no canary, email or hidden/full name in any file or encoding", () => {
-    const hits = scanForSecrets(outputs, SECRETS);
+    const hits = scanForSecrets(allOutputs(bundle, files), SECRETS);
     expect(hits, JSON.stringify(hits, null, 2)).toEqual([]);
   });
 
@@ -49,8 +78,8 @@ describe("canary: redacted export", () => {
 
 describe("canary: control (proves the scanner works)", () => {
   it("finds every in-document canary when nothing is redacted", () => {
-    const { files } = exportSample(NO_REDACTIONS);
-    const found = new Set(scanForSecrets(allOutputs(files), SECRETS).map((h) => h.secret));
+    const { files, bundle } = exportSample(NO_REDACTIONS);
+    const found = new Set(scanForSecrets(allOutputs(bundle, files), SECRETS).map((h) => h.secret));
     // Metadata canaries are never parsed, and full names are always shown as initials, so even an
     // unredacted export can't contain them.
     const neverParsed = [CANARY.coreMeta, CANARY.imageMeta, EMAILS[1]!, ...NAMES];

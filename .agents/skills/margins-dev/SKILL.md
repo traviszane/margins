@@ -40,3 +40,12 @@ Fixtures are .docx files built in code (`test/fixtures/docx-builder.ts`), never 
 binaries (`.gitignore` blocks `.docx`). Add a new canary to `CANARY` in `sample-essay.ts`,
 place it where it must not survive, and add a redaction or visibility rule that should remove it.
 The control test then checks the scanner can see it when nothing is redacted.
+
+## Viewer and site
+
+- `make dev` builds `dist/` and serves it on http://localhost:4321; the demo is at `/demo/`.
+  Rebuild (`make build`) after changing `apps/viewer` or `apps/site`; there is no watch mode.
+- Markup lives in `apps/viewer/src/markup.ts` and is shared by the build and the browser client,
+  so the page works without JavaScript.
+- New output format? Add it to `allOutputs()` in `packages/core/test/canary.test.ts` (rule 16).
+- Screenshots: `npx tsx scripts/screenshots.ts [url] [outDir]` (uses system Chrome).

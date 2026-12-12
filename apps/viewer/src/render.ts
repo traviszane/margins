@@ -56,7 +56,7 @@ export function renderPage(bundle: Bundle, assets: PageAssets): string {
     `<meta name="theme-color" content="#f7f3ea" media="(prefers-color-scheme: light)">`,
     `<meta name="theme-color" content="#14120e" media="(prefers-color-scheme: dark)">`,
     ...(assets.preload ?? []).map((h) => `<link rel="preload" href="${esc(h)}" as="font" type="font/woff2" crossorigin>`),
-    "css" in assets.css && "href" in assets.css ? `<link rel="stylesheet" href="${esc(assets.css.href)}">` : `<style>${(assets.css as { inline: string }).inline}</style>`,
+    "href" in assets.css ? `<link rel="stylesheet" href="${esc(assets.css.href)}">` : `<style>${(assets.css as { inline: string }).inline}</style>`,
     `<script>${THEME_SCRIPT}</script>`,
   ]
     .filter(Boolean)
@@ -144,7 +144,7 @@ ${draftHtml(ctx, last, { showChanges: false, margins: true, assetBase: assets.as
       </fieldset>
     </form>
     <p class="compare-legend"><ins>added</ins> <del>cut</del></p>
-    <div class="compare-out" data-layout="inline">${draftDiffHtml(prev, finalDraft, "inline")}</div>
+    <div class="compare-out" data-layout="inline">${draftDiffHtml(prev, finalDraft, "inline", e.title)}</div>
   </section>`
       : ""
   }
