@@ -5,7 +5,7 @@ Status: **approved 2026-12-11**, with the changes in §0. Nothing below is built
 ## 0. Changes after review (these override later sections)
 
 1. **Everything happens in the web interface.** Nobody, including Travis, needs GitHub to import, review, redact, preview or publish.
-2. **Import: Google connect + Word upload in v1.** "Connect Google Doc" (Google Picker, `drive.file` scope) pulls versions and comments straight into the writer's browser; dropping .docx files is the fallback. Drafts go Google → browser only. On studio pages the CSP allows only Google's API hosts, and only after the writer clicks Connect.
+2. **Import: Google connect only** (decided 2026-12-11). "Connect Google Doc" (Google Picker, `drive.file` scope) pulls the doc's revisions and comments with replies straight into the writer's browser. There is no .docx upload in the interface, because no Google export includes history. Each revision is fetched as a .docx export and read by the step-2 parser. Details, API findings and risks: `docs/google-import.md`. A spike at the start of step 4 checks that revision exports can be fetched from the browser.
 3. **Hosted publishing, by approval.** Pages live at `margins.traviszane.com/@name/<slug>`, with a profile at `/@name`. Travis's own essays are also at `/<slug>` (and the index).
    - Anyone can use the studio and download their page to host anywhere: no account, no request.
    - Hosting on margins.traviszane.com needs approval. A **Request to use** form asks for name, email, newsletter/site URL, 1–3 writing links and a reason. Travis gets an email (Cloudflare Email Routing → his verified address, free) with links to the admin page.

@@ -38,7 +38,7 @@ Coming in later steps: `make dev` (studio + viewer locally), `make build` (stati
 | `packages/core/src/media.ts` | Strips image metadata (EXIF, XMP, text chunks) byte-level |
 | `packages/core/src/scan.ts` | Searches output files for secrets in every encoding (tests, publish) |
 | `packages/core/test/` | Vitest suite; `canary.test.ts` is required; `fixtures/` builds .docx in code |
-| `docs/` | `plan.md`, later `how-it-works.md` and `google-import.md` |
+| `docs/` | `plan.md`, `google-import.md` (Google API findings), later `how-it-works.md` |
 | `essays/` | Published redacted bundles only (later) |
 | `src/margins/` | Template's Python `ask()` (AI) and MCP server. Never used on drafts. |
 | `prompts/`, `schemas/` | Template prompts/schemas for `ask()` |
