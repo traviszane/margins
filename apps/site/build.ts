@@ -214,7 +214,7 @@ function indexHtml(essays: Bundle[], demo: Bundle): string {
 <header class="topbar"><a class="brand" href="/">Margins</a><nav class="top-links"><a class="essay-link" href="https://sleepover.life">Sleepover</a></nav></header>
 <main>
   <section class="masthead">
-    <p class="kicker">Margins · by <a href="https://traviszane.com">Travis Zane</a></p>
+    <p class="kicker">Margins · by <a href="https://substack.com/@traviszane">Travis Zane</a></p>
     <h1 class="hero-h1"><span class="h1-l1"><span>Share the&nbsp;</span><span class="proc">process${PROCESS_BOX}</span><span class="proc-space" aria-hidden="true">${PROCESS_SIDE}</span></span> <span class="h1-l2">behind your writing.</span></h1>
     <p class="ix-lede">Margins allows writers to demystify the writing process by illustrating how a written work came to be: the drafts, the edits, the sources, and all of the notes in the margins.</p>
     <p class="ix-lede">Take any essay, story, or article you’ve written<sup>*</sup> and create a living, shareable artifact that traces its every evolution.</p>
