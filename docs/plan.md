@@ -15,6 +15,11 @@ Status: **approved 2026-12-11**, with the changes in §0. Nothing below is built
    - Backstop: a usage limit kept under Cloudflare's free tier. When it's reached, Publish switches to "Download your page", so the service can't cost money.
 4. **Infrastructure (all Cloudflare free tier, $0):** Pages (static site + studio), one Worker / Pages Functions (Google sign-in, publish, requests, admin), D1 (writers, requests, page index), R2 (published bundles), Email Routing (notifications), Access (admin). Free-tier limits will be checked against current docs before step 5.
 5. **Revised build order:** 2) parser + redaction + canary tests · 3) viewer · 4) studio (upload + Google connect, review, cut, preview, download) · 5) hosted publishing (sign-in, request/approve, publish, profiles, admin) + deploy to a preview URL · 6) custom domain (asks first) + your first essay.
+7. **Ownership and AI** (decided 2026-12-11).
+   - No AI ever sees draft content: no AI calls in the studio, and nothing reaches a server. Margins' privacy page links Google's Workspace API user-data policy, which bars using API data to train general AI models (wording to be confirmed before launch).
+   - Published pages opt out of AI training by default: `robots.txt` disallows known AI crawlers (GPTBot, ClaudeBot, CCBot, Google-Extended, Applebot-Extended, PerplexityBot, Bytespider, meta-externalagent…); every page sends `X-Robots-Tag: noai, noimageai` plus a `<meta name="robots" content="noai, noimageai">` and a TDMRep reservation (`tdm-reservation: 1`); Cloudflare's "Block AI bots" switch gets turned on in step 5 (asks first). Writers can turn the opt-out off for their page.
+   - Rights: the code is MIT; **every essay and process page belongs to its writer, all rights reserved.** This is stated in the LICENSE notes, the README, each page's footer and the bundle's `process.json` (`rights` field).
+   - Writers can delete a hosted page at any time (removed from storage and the index) and can always download their page to host elsewhere.
 6. Decisions confirmed: TypeScript core; cuts apply everywhere by default; "hide deleted text" as in §4; Newsreader + Inter. §9's `make publish` stays as a developer tool, but Travis publishes through the interface like everyone else.
 
 
