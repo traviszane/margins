@@ -49,3 +49,14 @@ The control test then checks the scanner can see it when nothing is redacted.
   so the page works without JavaScript.
 - New output format? Add it to `allOutputs()` in `packages/core/test/canary.test.ts` (rule 16).
 - Screenshots: `npx tsx scripts/screenshots.ts [url] [outDir]` (uses system Chrome).
+
+## Hosted server and deploy
+
+- Local: `npm run build && npm run server` (wrangler, local D1, port 8788). `.dev.vars` holds
+  `GOOGLE_CLIENT_ID`, `SESSION_SECRET`, `ADMIN_EMAIL`, `DEV_LOGIN=1`; sign in as a fake writer at
+  `/account/?dev=name@example.test`.
+- Deploy: `npm run deploy` → https://margins-e4a.pages.dev. Production secrets are Cloudflare Pages
+  secrets (`wrangler pages secret list --project-name margins`); never commit them.
+- A new site address must be added in Google Cloud (project margins-517518): the "Margins Web"
+  OAuth client's JavaScript origins and "API key 1" website restrictions.
+- Never change DNS for traviszane.com without asking Travis first.

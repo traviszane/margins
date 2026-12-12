@@ -16,7 +16,8 @@
     "build:exports": "tsx apps/site/build.ts --exports",
     "serve": "tsx scripts/serve.ts",
     "dev": "tsx apps/site/build.ts && tsx scripts/serve.ts",
-    "server": "wrangler d1 migrations apply margins --local && wrangler pages dev dist --port 8788"
+    "server": "wrangler d1 migrations apply margins --local && wrangler pages dev dist --port 8788",
+    "deploy": "npm run build && wrangler d1 migrations apply margins --remote && wrangler pages deploy dist --project-name margins --branch main"
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.12",

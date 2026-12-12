@@ -7,7 +7,7 @@ compatibility_date = "2026-12-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "margins"
-database_id = "local-dev-placeholder"   # replaced with the real id at deploy
+database_id = "dee3e8b6-4aa7-4af8-8ca8-d09f1c01ebae"
 migrations_dir = "migrations"
 
 [vars]
