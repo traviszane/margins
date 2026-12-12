@@ -51,7 +51,29 @@ async function pageHeaders(): Promise<Record<string, string>> {
 // ---------------------------------------------------------------------------
 // Entry
 
+const SECURITY_HEADERS: Record<string, string> = {
+  "strict-transport-security": "max-age=31536000",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "interest-cohort=(), browsing-topics=(), camera=(), microphone=(), geolocation=()",
+};
+
 export async function handle(req: Request, env: Env): Promise<Response> {
+  const res = await route(req, env);
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
+  if (!out.headers.has("content-security-policy"))
+    out.headers.set(
+      "content-security-policy",
+      (out.headers.get("content-type") ?? "").startsWith("text/html")
+        ? "default-src 'self'; script-src 'none'; connect-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'"
+        : "default-src 'none'; frame-ancestors 'none'",
+    );
+  return out;
+}
+
+async function route(req: Request, env: Env): Promise<Response> {
   const url = new URL(req.url);
   try {
     if (url.pathname.startsWith("/api/")) return await api(req, env, url);
@@ -69,13 +91,29 @@ export async function handle(req: Request, env: Env): Promise<Response> {
 // API
 
 async function body<T>(req: Request, max = 12_000_000): Promise<T> {
+  if (!(req.headers.get("content-type") ?? "").startsWith("application/json")) throw new HttpError(415, "Send JSON.");
   const len = Number(req.headers.get("content-length") ?? 0);
   if (len > max) throw new HttpError(413, "That’s too large to upload.");
+  const text = await req.text();
+  if (text.length > max) throw new HttpError(413, "That’s too large to upload.");
   try {
-    return (await req.json()) as T;
+    return JSON.parse(text) as T;
   } catch {
     throw new HttpError(400, "Bad request.");
   }
+}
+
+/** At most `limit` calls per hour per visitor for this route. Stores only a hash of the IP. */
+async function rateLimit(req: Request, env: Env, route: string, limit: number): Promise<void> {
+  const ip = req.headers.get("cf-connecting-ip") ?? "local";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${env.SESSION_SECRET}:${route}:${ip}`));
+  const key = btoa(String.fromCharCode(...new Uint8Array(digest).slice(0, 16)));
+  const hour = Math.floor(Date.now() / 3600_000);
+  const row = await env.DB.prepare("INSERT INTO hits (key, hour, n) VALUES (?, ?, 1) ON CONFLICT(key, hour) DO UPDATE SET n = n + 1 RETURNING n")
+    .bind(key, hour)
+    .first<{ n: number }>();
+  if (Math.random() < 0.02) await env.DB.prepare("DELETE FROM hits WHERE hour < ?").bind(hour - 24).run();
+  if ((row?.n ?? 0) > limit) throw new HttpError(429, "Too many tries. Please wait an hour and try again.");
 }
 
 async function needSession(req: Request, env: Env): Promise<Session> {
@@ -97,6 +135,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
 
   if (path === "/session" && req.method === "POST") {
+    await rateLimit(req, env, "session", 30);
     const { credential } = await body<{ credential?: string }>(req, 10_000);
     if (!credential) throw new HttpError(400, "Missing sign-in.");
     const who = await verifyGoogleIdToken(credential, env.GOOGLE_CLIENT_ID);
@@ -121,6 +160,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
 
   if (path === "/request" && req.method === "POST") {
     const s = await needSession(req, env);
+    await rateLimit(req, env, "request", 10);
     const f = await body<{ name?: string; handle?: string; site?: string; links?: string[]; reason?: string; agree?: boolean }>(req, 20_000);
     const handle = String(f.handle ?? "").toLowerCase().trim();
     if (!HANDLE.test(handle) || RESERVED.has(handle)) throw new HttpError(400, "Choose a profile name of 2–30 lowercase letters, numbers or dashes.");
@@ -147,6 +187,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
 
   if (path === "/publish" && req.method === "POST") {
     const s = await needSession(req, env);
+    await rateLimit(req, env, "publish", 60);
     const w = await env.DB.prepare("SELECT handle, status, name FROM writers WHERE sub = ?").bind(s.sub).first<{ handle: string; status: string; name: string }>();
     if (w?.status !== "approved") throw new HttpError(403, "Your request to publish hasn’t been approved yet.");
     const f = await body<{ bundle: unknown; media?: { path: string; data: string }[]; og?: string; badge?: string }>(req);
@@ -210,6 +251,7 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
   }
 
   if (path === "/report" && req.method === "POST") {
+    await rateLimit(req, env, "report", 5);
     const f = await body<{ page?: string; reason?: string }>(req, 10_000);
     const m = String(f.page ?? "").match(/^([a-z0-9-]{2,30})\/([a-z0-9-]{1,80})$/);
     const reason = String(f.reason ?? "").trim().slice(0, 2000);

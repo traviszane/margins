@@ -119,7 +119,9 @@ async function bundleJs(entry: string): Promise<string> {
   return out.outputFiles[0]!.text;
 }
 
-const googleScript = () => `<script>window.MARGINS_GOOGLE=${JSON.stringify(googleConfig()).replace(/</g, "\\u003c")};</script>`;
+const googleScriptBody = () => `window.MARGINS_GOOGLE=${JSON.stringify(googleConfig()).replace(/</g, "\\u003c")};`;
+const googleScript = () => `<script>${googleScriptBody()}</script>`;
+const googleScriptHash = () => `'sha256-${createHash("sha256").update(googleScriptBody()).digest("base64")}'`;
 
 async function buildStudio() {
   const dir = join(DIST, "studio");
@@ -147,6 +149,9 @@ async function buildAppPage(path: string, entry: string, title: string) {
 
 const HEADERS = () => `/*
   X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: interest-cohort=(), browsing-topics=(), camera=(), microphone=(), geolocation=()
   X-Robots-Tag: noai, noimageai
@@ -155,19 +160,19 @@ const HEADERS = () => `/*
 
 /studio/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com https://*.gstatic.com https://ssl.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' 'unsafe-inline' https://apis.google.com https://accounts.google.com; frame-src https://docs.google.com https://accounts.google.com https://content.googleapis.com; connect-src 'self' https://www.googleapis.com https://docs.google.com https://*.googleusercontent.com https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com https://*.gstatic.com https://ssl.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' ${googleScriptHash()} https://apis.google.com https://accounts.google.com; frame-src https://docs.google.com https://accounts.google.com https://content.googleapis.com; connect-src 'self' https://www.googleapis.com https://docs.google.com https://*.googleusercontent.com https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
 
 /account/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; img-src 'self' data: https://*.googleusercontent.com https://*.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' 'unsafe-inline' https://accounts.google.com; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: https://*.googleusercontent.com https://*.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' ${googleScriptHash()} https://accounts.google.com; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
 
 /admin/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; img-src 'self' data: https://*.googleusercontent.com https://*.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' 'unsafe-inline' https://accounts.google.com; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: https://*.googleusercontent.com https://*.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' ${googleScriptHash()} https://accounts.google.com; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
   X-Robots-Tag: noindex
 
 /assets/*
-  Cache-Control: public, max-age=31536000, immutable
+  Cache-Control: public, max-age=3600
 `;
 
 /** Looping sketch around "process" on the home page: an outline, scribbles, an eraser, then lines
