@@ -1,6 +1,7 @@
 export * from "./types.js";
 export { parseDocx, PeopleRegistry, type ParseResult } from "./parse/docx.js";
 export { parseSourcesFile } from "./parse/sources-file.js";
+export { mergeDriveReplies, type DriveComment } from "./parse/drive-comments.js";
 export { applyRedactions, checkRedactions, draftFullText, RedactionError, type Problem } from "./redact.js";
 export { buildBundle, bundleOutputFiles, acceptedText, fullText, wordDiff } from "./bundle.js";
 export { socialImageSvg, statsLine } from "./og.js";

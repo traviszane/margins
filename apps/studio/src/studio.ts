@@ -16,7 +16,8 @@ import { FONT_NAMES } from "../../viewer/src/fonts.js";
 import { draftHtml, esc, makeCtx } from "../../viewer/src/markup.js";
 import { selfHostFolder, singleFileHtml, type ViewerAssets } from "../../viewer/src/package.js";
 import { DEMO_ABOUT, DEMO_SOURCES_CSV, demoSnapshots } from "../../../samples/demo-essay.js";
-import { downloadRevision, listRevisions, pickDoc, signIn, type GoogleConfig, type Revision } from "./google.js";
+import { mergeDriveReplies } from "../../../packages/core/src/parse/drive-comments.js";
+import { downloadRevision, listComments, listRevisions, pickDoc, signIn, type GoogleConfig, type Revision } from "./google.js";
 import { fontCss, svgToPng } from "./png.js";
 
 declare const MARGINS_GOOGLE: GoogleConfig;
@@ -155,6 +156,14 @@ async function loadVersions() {
     busy("Reading the drafts…");
     const people = new PeopleRegistry();
     S.parsed = chosen.map((v, i) => ({ key: v.key, draft: parseDocx(v.bytes!, { id: `v${i + 1}`, label: v.label, date: v.date, people }).draft }));
+    if (S.kind === "google") {
+      // Word exports drop comment replies; Google's comments API has them.
+      busy("Reading comment replies…");
+      const comments = await listComments(S.token, S.docId);
+      const names = new Map(people.list().map((x) => [x.id, x.name]));
+      const merged = mergeDriveReplies(S.parsed.map((x) => x.draft), comments, people, names);
+      S.parsed = S.parsed.map((x, i) => ({ key: x.key, draft: merged[i]! }));
+    }
     S.people = people.list();
     if (!S.meta.title) {
       const last = S.parsed.at(-1)!.draft;
@@ -321,11 +330,11 @@ function viewReview(): string {
   const text = draftHtml(ctx, di, { showChanges: true, margins: false, assetBase: "" });
   const draftTabs = b.drafts.map((d, i) => `<button type="button" data-draft="${i}" ${i === di ? 'aria-pressed="true"' : ""}>${esc(d.label)}</button>`).join("");
 
-  const notes = new Map<string, { who: string; body: string }>();
-  for (const d of b.drafts) for (const n of d.notes) notes.set(n.body, { who: b.people.find((x) => x.id === n.personId)?.name ?? "Someone", body: n.body });
+  const notes = new Map<string, { who: string; body: string; replies: number }>();
+  for (const d of b.drafts) for (const n of d.notes) notes.set(n.body, { who: b.people.find((x) => x.id === n.personId)?.name ?? "Someone", body: n.body, replies: n.replies.length });
   const notesHtml = vis.hideAllNotes
     ? `<p class="hint">All notes are hidden.</p>`
-    : [...notes.values()].map((n) => `<li><span class="who">${esc(n.who)}</span> ${esc(n.body.slice(0, 140))}${n.body.length > 140 ? "…" : ""} <button type="button" class="link" data-hide-note="${esc(n.body)}">Hide</button></li>`).join("") || `<li class="hint">No notes.</li>`;
+    : [...notes.values()].map((n) => `<li><span class="who">${esc(n.who)}</span> ${esc(n.body.slice(0, 140))}${n.body.length > 140 ? "…" : ""}${n.replies ? ` <span class="muted">· ${n.replies} repl${n.replies === 1 ? "y" : "ies"}</span>` : ""} <button type="button" class="link" data-hide-note="${esc(n.body)}">Hide</button></li>`).join("") || `<li class="hint">No notes.</li>`;
   const hiddenNotes = (vis.hiddenNoteQuotes ?? []).map((q, i) => `<li class="muted">${esc(q.slice(0, 80))}… <button type="button" class="link" data-unhide-note="${i}">Show</button></li>`).join("");
 
   const people = S.people

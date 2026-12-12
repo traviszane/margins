@@ -91,3 +91,17 @@ export async function downloadRevision(token: string, rev: Revision): Promise<Ui
   if (!r.ok) throw new Error(`Couldn’t download a version (${r.status}).`);
   return new Uint8Array(await r.arrayBuffer());
 }
+
+/** Comments with their replies. Only display names are requested, never email addresses. */
+export async function listComments(token: string, fileId: string): Promise<import("../../../packages/core/src/parse/drive-comments.js").DriveComment[]> {
+  const out = [];
+  let page = "";
+  do {
+    const fields = "nextPageToken,comments(content,deleted,resolved,createdTime,author(displayName),replies(content,deleted,createdTime,author(displayName)))";
+    const q = `pageSize=100&includeDeleted=false&fields=${encodeURIComponent(fields)}${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`;
+    const j = await api(token, `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/comments?${q}`);
+    out.push(...(j.comments ?? []));
+    page = j.nextPageToken ?? "";
+  } while (page);
+  return out;
+}
