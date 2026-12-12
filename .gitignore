@@ -35,3 +35,4 @@ node_modules/
 redactions*.json
 *.margins
 # Except the code-built test fixtures, which live in TypeScript, not as .docx files.
+*margins-cuts*.json
