@@ -46,6 +46,8 @@ export interface DocxSpec {
   /** people.xml: Word stores commenters' emails here. */
   people?: { author: string; email: string }[];
   appCompany?: string;
+  /** Mimic Google Docs' export: no docProps at all, footnotes start at id 0 with no separators. */
+  googleStyle?: boolean;
 }
 
 export function buildDocx(spec: DocxSpec): Uint8Array {
@@ -93,7 +95,7 @@ export function buildDocx(spec: DocxSpec): Uint8Array {
   if (spec.footnotes) {
     add(
       "word/footnotes.xml",
-      `<?xml version="1.0" encoding="UTF-8"?><w:footnotes ${NSALL}><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>${spec.footnotes
+      `<?xml version="1.0" encoding="UTF-8"?><w:footnotes ${NSALL}>${spec.googleStyle ? "" : `<w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote>`}${spec.footnotes
         .map((f) => `<w:footnote w:id="${f.id}"><w:p>${f.rid ? link(f.rid, r(f.text)) : r(f.text)}</w:p></w:footnote>`)
         .join("")}</w:footnotes>`,
     );
@@ -110,6 +112,7 @@ export function buildDocx(spec: DocxSpec): Uint8Array {
         .join("")}</w15:people>`,
     );
   }
+  if (spec.googleStyle) return zipSync(files);
   const c = spec.core ?? {};
   add(
     "docProps/core.xml",

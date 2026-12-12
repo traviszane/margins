@@ -264,8 +264,7 @@ export function parseDocx(bytes: Uint8Array, opts: ParseOptions): ParseResult {
         else if (is(c, NS.w, "noBreakHyphen")) push("-", runCtx);
         else if (is(c, NS.w, "footnoteReference")) {
           const s = sourceForFootnote(wAttr(c, "id") ?? "");
-          const last = block.spans[block.spans.length - 1];
-          if (s && last) last.sourceIds = [...new Set([...(last.sourceIds ?? []), s.id])];
+          if (s) citeSentenceBefore(block, s.id);
         } else if (is(c, NS.w, "commentReference")) {
           const id = wAttr(c, "id");
           if (id && !anchoredComments.has(id)) pointComments.push({ id, block });
@@ -351,6 +350,29 @@ function paragraphKind(p: XElement): BlockKind {
   if (s.includes("quote")) return "quote";
   if ((pPr && child(pPr, NS.w, "numPr")) || s.includes("listparagraph")) return "li";
   return "p";
+}
+
+/**
+ * A footnote cites the sentence it ends, not the whole run before it (Google often puts a whole
+ * paragraph in one run). Split the last span at the previous sentence boundary and mark the tail.
+ */
+function citeSentenceBefore(block: Block, sourceId: string) {
+  const last = block.spans[block.spans.length - 1];
+  if (!last) return;
+  const text = last.text;
+  // Last sentence end before the trailing text (ignore a boundary right at the end).
+  const body = text.replace(/[\s.!?"'”’)]+$/, "");
+  const m = /.*[.!?]["'”’)]?\s+/s.exec(body);
+  const cut = m ? m[0].length : 0;
+  if (cut > 0 && cut < text.length) {
+    const head: Span = { ...last, text: text.slice(0, cut) };
+    if (last.sourceIds) head.sourceIds = [...last.sourceIds];
+    else delete head.sourceIds;
+    const tail: Span = { ...last, text: text.slice(cut), sourceIds: [...new Set([...(last.sourceIds ?? []), sourceId])] };
+    block.spans.splice(block.spans.length - 1, 1, head, tail);
+  } else {
+    last.sourceIds = [...new Set([...(last.sourceIds ?? []), sourceId])];
+  }
 }
 
 function mergeSpans(spans: Span[]): Span[] {

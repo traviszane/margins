@@ -4,7 +4,7 @@ import { PeopleRegistry, parseDocx } from "../src/parse/docx.js";
 import { parseSourcesFile } from "../src/parse/sources-file.js";
 import { stripImageMetadata } from "../src/media.js";
 import { scanForSecrets } from "../src/scan.js";
-import { buildDocx, cEnd, cStart, del, ins, jpegWithMetadata, p, pngWithMetadata, r } from "./fixtures/docx-builder.js";
+import { buildDocx, cEnd, cStart, del, fnRef, ins, jpegWithMetadata, p, pngWithMetadata, r } from "./fixtures/docx-builder.js";
 import { parseSample } from "./pipeline.js";
 
 const parse = (bytes: Uint8Array) => parseDocx(bytes, { id: "d", people: new PeopleRegistry() });
@@ -70,6 +70,39 @@ describe("parseDocx", () => {
     const { draft } = parse(buildDocx({ body }));
     expect(draft.sources).toEqual([{ id: "d-src-1", kind: "link", title: "field link", url: "https://example.com/f" }]);
     expect(draft.blocks[0]!.spans.map((s) => s.text).join("")).toBe("field link");
+  });
+});
+
+describe("Google Docs export shape (from a real export, 2026-12-11)", () => {
+  // Observed: suggestions become w:ins/w:del with the author's display name; comments carry
+  // author + date only (no initials, no email); commentsExtended has one entry per comment with
+  // done="0"; footnotes start at id 0 with no separator entries; there is no docProps/ or
+  // people.xml at all; the comment reply was NOT in the file.
+  const bytes = buildDocx({
+    googleStyle: true,
+    body: [
+      p(
+        cStart(0) + r("Okay") + cEnd(0) + r(" I just wrote a") + ins("Travis", r(" beautiful sentence")) + del("Travis", " sentence and deleted ") +
+          r("First sentence here. It and replaced") + fnRef(0) + r(" it with this one"),
+      ),
+    ],
+    comments: [{ id: 0, author: "Travis", text: "cool!", paraId: "00000003" }],
+    threads: [{ paraId: "00000003" }],
+    footnotes: [{ id: 0, text: " Okay footnote!" }],
+  });
+
+  it("parses suggestions, the comment and a footnote with id 0", () => {
+    const { draft, suggestedDate } = parse(bytes);
+    expect(suggestedDate).toBeUndefined();
+    expect(draft.notes).toEqual([expect.objectContaining({ body: "cool!", replies: [] })]);
+    expect(draft.sources).toEqual([expect.objectContaining({ kind: "footnote", title: "Okay footnote!" })]);
+    const spans = draft.blocks[0]!.spans;
+    expect(spans.filter((s) => s.change).map((s) => s.change!.type)).toEqual(["ins", "del"]);
+  });
+
+  it("cites the sentence a footnote ends, not the whole run", () => {
+    const cited = parse(bytes).draft.blocks[0]!.spans.filter((s) => s.sourceIds);
+    expect(cited.map((s) => s.text)).toEqual(["It and replaced"]);
   });
 });
 
