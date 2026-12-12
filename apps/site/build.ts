@@ -169,6 +169,11 @@ const HEADERS = () => `/*
   Cache-Control: public, max-age=31536000, immutable
 `;
 
+/** Looping sketch around "process" on the home page: an outline, scribbles, an eraser, then lines
+ *  of a paragraph, then it fades. Decorative only (aria-hidden); still for reduced motion. */
+const PROCESS_BOX = `<svg class="proc-box" aria-hidden="true" focusable="false" viewBox="0 0 100 100" preserveAspectRatio="none"><rect class="pa-outline" x="1" y="1" width="98" height="98" rx="3" pathLength="1"/></svg>`;
+const PROCESS_SIDE = `<svg class="proc-side" aria-hidden="true" focusable="false" viewBox="0 0 450 100" preserveAspectRatio="xMinYMid meet"><g class="pa-all"><g><path class="pa-scrib s1" pathLength="1" d="M18 62 C 34 28, 52 88, 70 52 S 104 26, 122 66 S 158 90, 176 46 S 210 24, 230 64 S 266 86, 286 48 S 318 30, 340 60"/><path class="pa-scrib s2" pathLength="1" d="M30 44 C 60 74, 86 30, 112 56 S 150 78, 170 40 C 190 70, 222 76, 246 42 S 290 36, 318 72"/></g><g class="pa-eraser"><g class="pa-eraser-body"><rect x="-30" y="-20" width="60" height="40" rx="7"/><line x1="-10" y1="-20" x2="-10" y2="20"/></g></g><path class="pa-line l1" pathLength="1" d="M20 34 H 410"/><path class="pa-line l2" pathLength="1" d="M20 56 H 428"/><path class="pa-line l3" pathLength="1" d="M20 78 H 260"/></g></svg>`;
+
 function indexHtml(essays: Bundle[], demo: Bundle): string {
   const item = (b: Bundle, href: string) =>
     `<li><a href="${esc(href)}"><span class="ix-title">${esc(b.essay.title)}</span><span class="ix-meta">${fmtDate(b.essay.published, true)} · ${esc(statsLine(b))}</span></a></li>`;
@@ -190,7 +195,7 @@ function indexHtml(essays: Bundle[], demo: Bundle): string {
 <main>
   <section class="masthead">
     <p class="kicker">Margins · by <a href="https://traviszane.com">Travis Zane</a></p>
-    <h1>Share the process behind your writing.</h1>
+    <h1 class="hero-h1"><span class="h1-l1"><span>Share the&nbsp;</span><span class="proc">process${PROCESS_BOX}</span><span class="proc-space" aria-hidden="true">${PROCESS_SIDE}</span></span> <span class="h1-l2">behind your writing.</span></h1>
     <p class="ix-lede">Margins allows writers to demystify the writing process by illustrating how a written work came to be: the drafts, the edits, the sources, and all of the notes in the margins.</p>
     <p class="ix-lede">Take any essay, story, or article you’ve written<sup>*</sup> and create a living, shareable artifact that traces its every evolution.</p>
     <p class="ix-footnote"><sup>*</sup>In Google Docs—more formats coming soon!</p>

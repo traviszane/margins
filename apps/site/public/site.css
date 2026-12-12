@@ -1,5 +1,5 @@
 /* Index and info pages. Builds on viewer.css. */
-.index .masthead h1 { max-width: 14ch; }
+.index .masthead h1 { max-width: none; }
 .ix-lede { font: 400 1.25rem/1.55 var(--serif); color: var(--ink-2); max-width: 32rem; margin: 1.2rem 0 0; }
 .ix-section { max-width: var(--text-w); padding-top: 3rem; }
 .ix-section h2 { font: 600 11.5px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 .4rem; padding-bottom: .9rem; border-bottom: 1px solid var(--rule); }
@@ -20,3 +20,60 @@
 .ix-lede sup, .ix-footnote sup { font-size: .65em; line-height: 0; }
 .ix-footnote { font: 400 .85rem/1.5 var(--sans); color: var(--ink-3, var(--ink-2)); margin-top: .75rem; }
 .index .footer p { max-width: none; }
+
+/* Headline: "Share the process" / "behind your writing." each on one line. */
+.hero-h1 .h1-l1, .hero-h1 .h1-l2 { display: block; white-space: nowrap; }
+.index .masthead h1.hero-h1 { font-size: clamp(1.75rem, calc((100vw - 2.75rem) / 9.3), 4rem); text-wrap: nowrap; }
+/* Line 1 may run past the text column into the page margin so the sketch has room. */
+.hero-h1 .h1-l1 { width: calc(100% + clamp(0rem, (100vw - 100%) / 2 - 2rem, 9rem)); }
+.hero-h1 .h1-l1 { display: flex; align-items: baseline; }
+
+/* The sketch: a box around "process" and drawings in the space to its right, within its line. */
+.proc { position: relative; display: inline-block; }
+.proc svg { position: absolute; pointer-events: none; overflow: visible; }
+.proc-box { left: -.1em; right: -.1em; top: .14em; bottom: .02em; width: calc(100% + .2em); height: calc(100% - .16em); }
+.proc-space { position: relative; flex: 1 1 auto; min-width: 0; align-self: stretch; }
+.proc-side { position: absolute; left: .3em; right: 0; top: .1em; height: .9em; width: calc(100% - .3em); max-width: 4.05em; overflow: visible; pointer-events: none; }
+.proc-side * { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.proc svg * { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.pa-outline { stroke: var(--accent); stroke-width: 1.5px; vector-effect: non-scaling-stroke; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.pa-scrib { stroke: var(--muted); stroke-width: 5; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.pa-line { stroke: var(--ink-2); stroke-width: 9; opacity: .45; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.pa-eraser rect { fill: var(--paper); stroke: var(--accent); stroke-width: 4; }
+.pa-eraser line { stroke: var(--accent); stroke-width: 4; }
+.pa-eraser { opacity: 0; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .pa-outline, .pa-scrib, .pa-line, .pa-eraser, .pa-all, .proc-box { animation: 11s ease-in-out infinite; }
+  .pa-outline { animation-name: pa-outline; }
+  .proc-box { animation-name: pa-fade; }
+  .pa-all { animation-name: pa-fade; }
+  .pa-scrib.s1 { animation-name: pa-scrib1; }
+  .pa-scrib.s2 { animation-name: pa-scrib2; }
+  .pa-eraser { animation-name: pa-eraser; }
+  .pa-line.l1 { animation-name: pa-l1; }
+  .pa-line.l2 { animation-name: pa-l2; }
+  .pa-line.l3 { animation-name: pa-l3; }
+}
+@keyframes pa-outline { 0%, 3% { stroke-dashoffset: 1; } 14%, 100% { stroke-dashoffset: 0; } }
+@keyframes pa-scrib1 { 0%, 15% { stroke-dashoffset: 1; } 25%, 35% { stroke-dashoffset: 0; } 47%, 100% { stroke-dashoffset: -1; } }
+@keyframes pa-scrib2 { 0%, 22% { stroke-dashoffset: 1; } 31%, 36% { stroke-dashoffset: 0; } 46%, 100% { stroke-dashoffset: -1; } }
+@keyframes pa-eraser {
+  0%, 33% { opacity: 0; transform: translate(10px, 54px) rotate(-12deg); }
+  35% { opacity: 1; transform: translate(10px, 54px) rotate(-12deg); }
+  38% { transform: translate(90px, 46px) rotate(-6deg); }
+  41% { transform: translate(170px, 60px) rotate(-14deg); }
+  44% { transform: translate(250px, 46px) rotate(-6deg); }
+  47% { opacity: 1; transform: translate(345px, 56px) rotate(-12deg); }
+  50%, 100% { opacity: 0; transform: translate(380px, 56px) rotate(-12deg); }
+}
+@keyframes pa-l1 { 0%, 52% { stroke-dashoffset: 1; } 59%, 100% { stroke-dashoffset: 0; } }
+@keyframes pa-l2 { 0%, 58% { stroke-dashoffset: 1; } 65%, 100% { stroke-dashoffset: 0; } }
+@keyframes pa-l3 { 0%, 64% { stroke-dashoffset: 1; } 69%, 100% { stroke-dashoffset: 0; } }
+@keyframes pa-fade { 0%, 80% { opacity: 1; } 90%, 100% { opacity: 0; } }
+
+/* Reduced motion: show the finished state (outline and paragraph lines), no animation. */
+@media (prefers-reduced-motion: reduce) {
+  .pa-outline, .pa-line { stroke-dashoffset: 0; }
+  .pa-scrib { display: none; }
+}
