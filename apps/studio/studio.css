@@ -1,6 +1,7 @@
 /* Studio UI. Builds on viewer.css variables (--paper, --ink, --accent, --serif, --sans …). */
 .studio main { max-width: 74rem; margin: 0 auto; padding: 1.5rem 1.25rem 6rem; font-family: var(--sans); }
 .top-note { font: 500 12.5px/1 var(--sans); color: var(--muted); }
+.top-promise { font: italic 450 15px/1 var(--serif); color: var(--accent); letter-spacing: 0; }
 .studio h1 { font: 500 clamp(2.2rem, 5vw, 3.4rem)/1.05 var(--serif); margin: .4rem 0 1rem; max-width: 18ch; }
 .studio h2 { font: 500 1.6rem/1.2 var(--serif); margin: 0 0 .6rem; }
 .lede { font: 400 1.2rem/1.55 var(--serif); color: var(--ink-2); max-width: 36rem; }

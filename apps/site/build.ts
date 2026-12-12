@@ -98,6 +98,7 @@ export async function buildSite({ includeExports = false } = {}) {
   writeFileSync(join(DIST, "_headers"), HEADERS());
   writeFileSync(join(DIST, "404.html"), notFound());
   cpSync(join(ROOT, "apps/site/public"), DIST, { recursive: true });
+  versionAssets(DIST);
   return { essays: essays.length };
 }
 
@@ -171,8 +172,27 @@ const HEADERS = () => `/*
 
 /** Looping sketch around "process" on the home page: an outline, scribbles, an eraser, then lines
  *  of a paragraph, then it fades. Decorative only (aria-hidden); still for reduced motion. */
-const PROCESS_BOX = `<svg class="proc-box" aria-hidden="true" focusable="false" viewBox="0 0 100 100" preserveAspectRatio="none"><rect class="pa-outline" x="1" y="1" width="98" height="98" rx="3" pathLength="1"/></svg>`;
-const PROCESS_SIDE = `<svg class="proc-side" aria-hidden="true" focusable="false" viewBox="0 0 450 100" preserveAspectRatio="xMinYMid meet"><g class="pa-all"><g><path class="pa-scrib s1" pathLength="1" d="M18 62 C 34 28, 52 88, 70 52 S 104 26, 122 66 S 158 90, 176 46 S 210 24, 230 64 S 266 86, 286 48 S 318 30, 340 60"/><path class="pa-scrib s2" pathLength="1" d="M30 44 C 60 74, 86 30, 112 56 S 150 78, 170 40 C 190 70, 222 76, 246 42 S 290 36, 318 72"/></g><g class="pa-eraser"><g class="pa-eraser-body"><rect x="-30" y="-20" width="60" height="40" rx="7"/><line x1="-10" y1="-20" x2="-10" y2="20"/></g></g><path class="pa-line l1" pathLength="1" d="M20 34 H 410"/><path class="pa-line l2" pathLength="1" d="M20 56 H 428"/><path class="pa-line l3" pathLength="1" d="M20 78 H 260"/></g></svg>`;
+const PROCESS_BOX = `<svg class="proc-box" width="1" height="1" fill="none" aria-hidden="true" focusable="false" viewBox="0 0 100 100" preserveAspectRatio="none"><rect class="pa-outline" x="1" y="1" width="98" height="98" rx="3" pathLength="1"/></svg>`;
+const PROCESS_SIDE = `<svg class="proc-side" width="1" height="1" fill="none" aria-hidden="true" focusable="false" viewBox="0 0 450 100" preserveAspectRatio="xMinYMid meet"><g class="pa-all"><g><path class="pa-scrib s1" pathLength="1" d="M18 62 C 34 28, 52 88, 70 52 S 104 26, 122 66 S 158 90, 176 46 S 210 24, 230 64 S 266 86, 286 48 S 318 30, 340 60"/><path class="pa-scrib s2" pathLength="1" d="M30 44 C 60 74, 86 30, 112 56 S 150 78, 170 40 C 190 70, 222 76, 246 42 S 290 36, 318 72"/></g><g class="pa-eraser"><g class="pa-eraser-body"><rect x="-30" y="-20" width="60" height="40" rx="7"/><line x1="-10" y1="-20" x2="-10" y2="20"/></g></g><path class="pa-line l1" pathLength="1" d="M20 34 H 410"/><path class="pa-line l2" pathLength="1" d="M20 56 H 428"/><path class="pa-line l3" pathLength="1" d="M20 78 H 260"/></g></svg>`;
+
+/** Adds ?v=<content hash> to every local .css/.js link in dist/*.html, so browsers fetch a file
+ *  again whenever it changes instead of using a stale cached copy. */
+function versionAssets(dir: string, root = dir) {
+  for (const name of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, name.name);
+    if (name.isDirectory()) versionAssets(path, root);
+    else if (name.name.endsWith(".html")) {
+      const html = readFileSync(path, "utf8");
+      const out = html.replace(/\b(href|src)="([^"?#:]+\.(?:css|js))"/g, (m, attr: string, url: string) => {
+        const file = url.startsWith("/") ? join(root, url) : join(dirname(path), url);
+        if (!existsSync(file)) return m;
+        const v = createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 10);
+        return `${attr}="${url}?v=${v}"`;
+      });
+      if (out !== html) writeFileSync(path, out);
+    }
+  }
+}
 
 function indexHtml(essays: Bundle[], demo: Bundle): string {
   const item = (b: Bundle, href: string) =>
