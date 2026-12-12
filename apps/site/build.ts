@@ -91,12 +91,35 @@ export async function buildSite({ includeExports = false } = {}) {
     writeFiles(join(DIST, slug), sitePageFiles(e.bundle, e.files, a, { assetsBase: "/assets/", home: "/", preload }));
   }
 
+  await buildStudioSpike(a);
+
   writeFileSync(join(DIST, "index.html"), indexHtml(essays.map((e) => e.bundle), demo.bundle));
   writeFileSync(join(DIST, "robots.txt"), ROBOTS);
   writeFileSync(join(DIST, "_headers"), HEADERS());
   writeFileSync(join(DIST, "404.html"), notFound());
   cpSync(join(ROOT, "apps/site/public"), DIST, { recursive: true });
   return { essays: essays.length };
+}
+
+/** Google OAuth client ID, browser API key and project number. Public by design, but kept in .env. */
+function googleConfig() {
+  const env: Record<string, string> = { ...process.env } as Record<string, string>;
+  const file = join(ROOT, ".env");
+  if (existsSync(file))
+    for (const line of readFileSync(file, "utf8").split("\n")) {
+      const m = line.match(/^\s*([A-Z_]+)\s*=\s*"?([^"]*)"?\s*$/);
+      if (m && !env[m[1]!]) env[m[1]!] = m[2]!;
+    }
+  return { clientId: env.GOOGLE_CLIENT_ID ?? "", apiKey: env.GOOGLE_API_KEY ?? "", appId: env.GOOGLE_APP_ID ?? "" };
+}
+
+async function buildStudioSpike(_a: ViewerAssets) {
+  const dir = join(DIST, "studio", "spike");
+  mkdirSync(dir, { recursive: true });
+  const js = await esbuild({ entryPoints: [join(ROOT, "apps/studio/src/spike.ts")], bundle: true, minify: true, format: "iife", target: "es2020", write: false });
+  writeFileSync(join(dir, "spike.js"), js.outputFiles[0]!.text);
+  const html = readFileSync(join(ROOT, "apps/studio/spike.html"), "utf8").replace("__GOOGLE__", JSON.stringify(googleConfig()).replace(/</g, "\\u003c"));
+  writeFileSync(join(dir, "index.html"), html);
 }
 
 const HEADERS = () => `/*
@@ -106,6 +129,10 @@ const HEADERS = () => `/*
   X-Robots-Tag: noai, noimageai
   tdm-reservation: 1
   Content-Security-Policy: default-src 'self'; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'sha256-${createHash("sha256").update(THEME_SCRIPT).digest("base64")}'; connect-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
+
+/studio/*
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: https://*.googleusercontent.com https://*.gstatic.com; font-src 'self'; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' 'unsafe-inline' https://apis.google.com https://accounts.google.com; frame-src https://docs.google.com https://accounts.google.com https://content.googleapis.com; connect-src https://www.googleapis.com https://docs.google.com https://*.googleusercontent.com https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

@@ -17,6 +17,8 @@ function headersFor(path: string): Record<string, string> {
     if (!line.startsWith(" ")) {
       const pat = line.trim().replace(/\*/g, ".*");
       match = new RegExp(`^${pat}$`).test(path);
+    } else if (match && line.trim().startsWith("!")) {
+      delete out[line.trim().slice(1).trim()];
     } else if (match) {
       const [k, ...v] = line.trim().split(":");
       out[k!] = v.join(":").trim();
