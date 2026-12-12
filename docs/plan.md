@@ -1,6 +1,22 @@
 # Margins: plan (step 1)
 
-Status: **proposal, waiting for approval.** Nothing below is built yet.
+Status: **approved 2026-12-11**, with the changes in §0. Nothing below is built yet.
+
+## 0. Changes after review (these override later sections)
+
+1. **Everything happens in the web interface.** Nobody, including Travis, needs GitHub to import, review, redact, preview or publish.
+2. **Import: Google connect + Word upload in v1.** "Connect Google Doc" (Google Picker, `drive.file` scope) pulls versions and comments straight into the writer's browser; dropping .docx files is the fallback. Drafts go Google → browser only. On studio pages the CSP allows only Google's API hosts, and only after the writer clicks Connect.
+3. **Hosted publishing, by approval.** Pages live at `margins.traviszane.com/@name/<slug>`, with a profile at `/@name`. Travis's own essays are also at `/<slug>` (and the index).
+   - Anyone can use the studio and download their page to host anywhere: no account, no request.
+   - Hosting on margins.traviszane.com needs approval. A **Request to use** form asks for name, email, newsletter/site URL, 1–3 writing links and a reason. Travis gets an email (Cloudflare Email Routing → his verified address, free) with links to the admin page.
+   - Admin page (`/admin`, behind Cloudflare Access): approve or reject with a note, unpublish pages, block writers, see usage. A "copy reply" button drafts an email for Travis to send himself (no third-party email API in v1).
+   - Writers sign in with Google to see their status, then publish. The server only ever receives the **redacted bundle**, and it re-validates it (schema; no .docx, no redaction files, no metadata) before storing.
+   - Every hosted page has a Report link. There's a short Terms page: writers confirm they have rights to the content and consent from people whose comments they show.
+   - Backstop: a usage limit kept under Cloudflare's free tier. When it's reached, Publish switches to "Download your page", so the service can't cost money.
+4. **Infrastructure (all Cloudflare free tier, $0):** Pages (static site + studio), one Worker / Pages Functions (Google sign-in, publish, requests, admin), D1 (writers, requests, page index), R2 (published bundles), Email Routing (notifications), Access (admin). Free-tier limits will be checked against current docs before step 5.
+5. **Revised build order:** 2) parser + redaction + canary tests · 3) viewer · 4) studio (upload + Google connect, review, cut, preview, download) · 5) hosted publishing (sign-in, request/approve, publish, profiles, admin) + deploy to a preview URL · 6) custom domain (asks first) + your first essay.
+6. Decisions confirmed: TypeScript core; cuts apply everywhere by default; "hide deleted text" as in §4; Newsreader + Inter. §9's `make publish` stays as a developer tool, but Travis publishes through the interface like everyone else.
+
 
 ## 1. Stack
 
