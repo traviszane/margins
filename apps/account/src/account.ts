@@ -13,7 +13,7 @@ async function render() {
   }
   if (!m.signedIn) {
     app.innerHTML = `<section class="hero"><p class="kicker">Publish on Margins</p><h1>Host your process pages here.</h1>
-      <p class="lede">Anyone can use the studio and download their page to host anywhere. To publish on margins.traviszane.com, sign in and ask. Travis reads every request.</p>
+      <p class="lede">Anyone can use the studio and download their page to host anywhere. To publish on margins.traviszane.com, sign in and ask. <a href="https://substack.com/@traviszane" target="_blank" rel="noopener">Travis</a> reads every request.</p>
       <div class="actions" id="signin"></div>
       <p class="hint">Signing in only tells Margins your name and email address. It doesn’t give access to your Google Drive.</p></section>`;
     await signInButton(document.querySelector("#signin")!).then(render, (e) => fail(e));
