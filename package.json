@@ -11,7 +11,11 @@
   "scripts": {
     "test": "vitest run && tsc --noEmit -p .",
     "test:watch": "vitest",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "build": "tsx apps/site/build.ts",
+    "build:exports": "tsx apps/site/build.ts --exports",
+    "serve": "tsx scripts/serve.ts",
+    "dev": "tsx apps/site/build.ts && tsx scripts/serve.ts"
   },
   "dependencies": {
     "@xmldom/xmldom": "^0.9.12",
@@ -19,7 +23,15 @@
     "fflate": "^0.8.4"
   },
   "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
+    "@fontsource/inter": "^5.3.1",
+    "@fontsource/newsreader": "^5.3.1",
+    "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^26.6.12",
+    "esbuild": "^0.28.2",
+    "playwright-core": "^1.66.0",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }

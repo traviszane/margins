@@ -1,0 +1,13 @@
+/* Index and info pages. Builds on viewer.css. */
+.index .masthead h1 { max-width: 14ch; }
+.ix-lede { font: 400 1.25rem/1.55 var(--serif); color: var(--ink-2); max-width: 32rem; margin: 1.2rem 0 0; }
+.ix-section { max-width: var(--text-w); padding-top: 3rem; }
+.ix-section h2 { font: 600 11.5px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); margin: 0 0 .4rem; padding-bottom: .9rem; border-bottom: 1px solid var(--rule); }
+.ix-list { list-style: none; margin: 0; padding: 0; }
+.ix-list a { display: flex; flex-direction: column; gap: .3rem; padding: 1.2rem 0; border-bottom: 1px solid var(--rule); text-decoration: none; }
+.ix-title { font: 450 1.6rem/1.2 var(--serif); font-variation-settings: "opsz" 36; }
+.ix-list a:hover .ix-title { color: var(--accent); }
+.ix-meta { font-size: 13px; color: var(--muted); }
+.ix-empty, .make p { font: 400 1.1rem/1.6 var(--serif); color: var(--ink-2); }
+.ix-links { font: 500 14px/1.6 var(--sans) !important; }
+.ix-links a { color: var(--accent); }

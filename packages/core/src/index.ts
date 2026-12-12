@@ -6,3 +6,4 @@ export { buildBundle, bundleOutputFiles, acceptedText, fullText, wordDiff } from
 export { socialImageSvg, statsLine } from "./og.js";
 export { stripImageMetadata } from "./media.js";
 export { scanForSecrets, type SecretHit } from "./scan.js";
+export { paragraphHistory, similarity, blockText, type Version } from "./history.js";

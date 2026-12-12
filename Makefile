@@ -2,7 +2,7 @@ PYTHON ?= python3
 VENV   := .venv
 PY     := $(VENV)/bin/python
 
-.PHONY: setup test mcp clean
+.PHONY: setup test build dev mcp clean
 
 setup: ## Create .venv, install the project and dev tools, enable the pre-commit test hook
 	@$(PYTHON) -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else "Python 3.11+ required")'
@@ -15,6 +15,12 @@ setup: ## Create .venv, install the project and dev tools, enable the pre-commit
 test: ## Run all tests (offline): TypeScript core incl. canary tests, typecheck, Python
 	npm test --silent
 	$(PY) -m pytest -q
+
+build: ## Build the static site into dist/
+	npm run build --silent
+
+dev: ## Build and serve dist/ at http://localhost:4321
+	npm run dev --silent
 
 mcp: ## Start the MCP server on stdio
 	$(PY) -m margins.mcp_server
