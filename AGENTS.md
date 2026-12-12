@@ -24,7 +24,7 @@ make dev      # build + serve dist/ at http://localhost:4321 (demo: /demo/, stud
 make mcp      # start the local MCP server on stdio
 npx tsx scripts/screenshots.ts   # desktop/mobile, light/dark shots into private/screenshots (needs make dev + Chrome)
 npm run build && npm run server  # full site + server + local database at http://localhost:8788
-npm run deploy   # build, migrate the D1 database, deploy to Cloudflare Pages (margins-e4a.pages.dev)
+npm run deploy   # build, migrate the D1 database, deploy to https://margins.traviszane.com (Cloudflare Pages)
 ```
 
 Local server settings go in `.dev.vars` (gitignored): `GOOGLE_CLIENT_ID`, `SESSION_SECRET` (32+
