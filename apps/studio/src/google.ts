@@ -1,0 +1,93 @@
+// Google connect for the studio. Google's scripts load only after the writer clicks Connect.
+// Scope drive.file: Margins can open only the doc the writer picks in Google's own picker.
+// The access token lives in this tab's memory and is never stored or sent anywhere but Google.
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+declare const google: any;
+declare const gapi: any;
+
+export interface GoogleConfig {
+  clientId: string;
+  apiKey: string;
+  appId: string;
+}
+
+export interface Revision {
+  id: string;
+  modifiedTime: string;
+  docxUrl?: string;
+}
+
+const SCOPE = "https://www.googleapis.com/auth/drive.file";
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+function loadScript(src: string): Promise<void> {
+  if (document.querySelector(`script[src="${src}"]`)) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = () => res();
+    s.onerror = () => rej(new Error("Couldn’t reach Google. Check your connection and try again."));
+    document.head.append(s);
+  });
+}
+
+export async function signIn(cfg: GoogleConfig): Promise<string> {
+  await loadScript("https://accounts.google.com/gsi/client");
+  return new Promise((res, rej) => {
+    google.accounts.oauth2
+      .initTokenClient({
+        client_id: cfg.clientId,
+        scope: SCOPE,
+        callback: (r: any) => (r.error ? rej(new Error(r.error_description || r.error)) : res(r.access_token)),
+        error_callback: (e: any) => rej(new Error(e.type === "popup_closed" ? "Sign-in window was closed." : "Sign-in didn’t finish.")),
+      })
+      .requestAccessToken();
+  });
+}
+
+export async function pickDoc(cfg: GoogleConfig, token: string): Promise<{ id: string; name: string } | null> {
+  await loadScript("https://apis.google.com/js/api.js");
+  await new Promise<void>((r) => gapi.load("picker", r));
+  return new Promise((res) => {
+    const view = new google.picker.DocsView(google.picker.ViewId.DOCUMENTS).setMode(google.picker.DocsViewMode.LIST).setOwnedByMe(true);
+    new google.picker.PickerBuilder()
+      .addView(view)
+      .setTitle("Choose the essay to make a process page for")
+      .setOAuthToken(token)
+      .setDeveloperKey(cfg.apiKey)
+      .setAppId(cfg.appId)
+      .setCallback((d: any) => {
+        if (d.action === google.picker.Action.PICKED) res({ id: d.docs[0].id, name: d.docs[0].name });
+        if (d.action === google.picker.Action.CANCEL) res(null);
+      })
+      .build()
+      .setVisible(true);
+  });
+}
+
+async function api(token: string, url: string): Promise<any> {
+  const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (r.status === 401) throw new Error("Your Google sign-in expired. Connect again.");
+  if (!r.ok) throw new Error(`Google said no (${r.status}). You need to be an owner or editor of the doc.`);
+  return r.json();
+}
+
+export async function listRevisions(token: string, fileId: string): Promise<Revision[]> {
+  const out: Revision[] = [];
+  let page = "";
+  do {
+    const q = `pageSize=1000&fields=nextPageToken,revisions(id,modifiedTime,exportLinks)${page ? `&pageToken=${encodeURIComponent(page)}` : ""}`;
+    const j = await api(token, `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/revisions?${q}`);
+    for (const r of j.revisions ?? []) out.push({ id: r.id, modifiedTime: r.modifiedTime, docxUrl: r.exportLinks?.[DOCX] });
+    page = j.nextPageToken ?? "";
+  } while (page);
+  return out;
+}
+
+export async function downloadRevision(token: string, rev: Revision): Promise<Uint8Array> {
+  if (!rev.docxUrl) throw new Error("Google didn’t offer a download for this version.");
+  const r = await fetch(rev.docxUrl, { headers: { Authorization: `Bearer ${token}` } });
+  if (!r.ok) throw new Error(`Couldn’t download a version (${r.status}).`);
+  return new Uint8Array(await r.arrayBuffer());
+}

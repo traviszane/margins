@@ -24,7 +24,7 @@ Google Picker guides; Docs API `documents.get`.
 | Need | API | Notes |
 |---|---|---|
 | List versions | `GET /drive/v3/files/{id}/revisions` | Default fields are only `id, mimeType, kind, modifiedTime`; ask for `lastModifyingUser`, `exportLinks` with `fields=`. Up to 1000 per page. Writer needs owner/editor access. |
-| Text of a past version | `revisions.get(fields=exportLinks)` → fetch the docx (or txt/html/md) export link | Exports are capped at 10 MB. **Unverified: whether the export link can be fetched from a browser (CORS) with the access token.** See risks. |
+| Text of a past version | `revisions.get(fields=exportLinks)` → fetch the docx (or txt/html/md) export link | Exports are capped at 10 MB. **Verified 2026-12-12:** the export link downloads from the browser with the token in an `Authorization` header (CORS allowed). |
 | Version names ("Name current version") | — | **Not exposed.** The API has no name field. Margins asks the writer to label the versions they keep. |
 | Completeness | — | Google: the list "might be incomplete for files with a large revision history… Older revisions might be omitted". The Version history panel can show more than the API. |
 | Suggestions | In each revision's .docx export as `w:ins` / `w:del` | Verified for the current version; assumed for past revisions (test in the spike). |
@@ -87,3 +87,10 @@ Google Picker guides; Docs API `documents.get`.
    and Picker APIs, OAuth consent screen (app name, privacy policy, homepage on margins.traviszane.com),
    an API key and a web client ID. While unverified, sign-in shows "unverified app" and is capped at
    100 users. Brand verification for a non-sensitive scope is free.
+
+
+## Spike result (2026-12-12)
+
+From a `localhost` page with only the writer's `drive.file` token: `revisions.list` returned the
+versions with `exportLinks`; each `.docx` export downloaded in the browser (valid zip); `comments.list`
+returned comments with replies. So the studio downloads versions directly and needs no proxy.

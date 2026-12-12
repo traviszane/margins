@@ -1,0 +1,63 @@
+/* Studio UI. Builds on viewer.css variables (--paper, --ink, --accent, --serif, --sans …). */
+.studio main { max-width: 74rem; margin: 0 auto; padding: 1.5rem 1.25rem 6rem; font-family: var(--sans); }
+.top-note { font: 500 12.5px/1 var(--sans); color: var(--muted); }
+.studio h1 { font: 500 clamp(2.2rem, 5vw, 3.4rem)/1.05 var(--serif); margin: .4rem 0 1rem; max-width: 18ch; }
+.studio h2 { font: 500 1.6rem/1.2 var(--serif); margin: 0 0 .6rem; }
+.lede { font: 400 1.2rem/1.55 var(--serif); color: var(--ink-2); max-width: 36rem; }
+.hint { font-size: 13.5px; line-height: 1.5; color: var(--muted); }
+.muted { color: var(--muted); }
+.hero { padding: 2.5rem 0; }
+.actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: 1.4rem 0; }
+.studio button, .file-btn { font: 600 14px/1 var(--sans); padding: .75rem 1.1rem; border-radius: 999px; border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink); cursor: pointer; min-height: 44px; }
+.studio button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.studio button:disabled { opacity: .45; cursor: not-allowed; }
+.studio button.link { background: none; border: 0; padding: 0 .2rem; min-height: 0; color: var(--accent); font-weight: 600; font-size: 13px; }
+.studio button:focus-visible, .studio input:focus-visible, .studio textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.promises { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+.promises li { font-size: 14px; line-height: 1.5; color: var(--ink-2); padding: 1rem; border: 1px solid var(--rule); border-radius: 12px; }
+.promises strong { display: block; color: var(--ink); margin-bottom: .25rem; }
+.steps { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: 1.2rem; }
+.steps button { background: none !important; border-color: transparent !important; color: var(--muted) !important; }
+.steps button span { display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 1px solid currentColor; margin-right: .45rem; font-size: 11px; }
+.steps button[aria-current] { color: var(--ink) !important; border-color: var(--rule) !important; }
+.status { font-size: 14px; padding: .7rem 1rem; border-radius: 10px; background: var(--paper-2); }
+.status.err, .problem { background: var(--cut-bg); color: var(--ink); padding: .8rem 1rem; border-radius: 10px; font-size: 14px; line-height: 1.5; }
+.ok { color: var(--add); font-weight: 600; font-size: 14px; margin: 0; }
+.panel { max-width: 44rem; }
+.vers { list-style: none; padding: 0; margin: 1rem 0; border-top: 1px solid var(--rule); }
+.ver { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: .8rem; align-items: center; padding: .55rem 0; border-bottom: 1px solid var(--rule); }
+.ver-pick { display: flex; gap: .6rem; align-items: center; font-size: 14px; }
+.ver:not(.on) .ver-pick span { color: var(--muted); }
+.studio input[type="text"], .studio input[type="url"], .studio textarea { font: 16px/1.4 var(--sans); width: 100%; padding: .55rem .7rem; border: 1px solid var(--rule); border-radius: 8px; background: var(--paper); color: var(--ink); }
+.studio input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
+.form label { display: block; font-weight: 600; font-size: 14px; margin: 1rem 0; }
+.form label .hint { display: block; font-weight: 400; margin: .15rem 0 .35rem; }
+.form h2 { margin-top: 2rem; }
+.review { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); gap: 2.5rem; align-items: start; }
+.doc-tabs { display: flex; flex-wrap: wrap; gap: .35rem; }
+.doc-tabs button { padding: .5rem .85rem; min-height: 36px; font-size: 13px; }
+.doc-tabs button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.doc .essay { max-width: 38rem; font: 400 1.15rem/1.7 var(--serif); }
+.doc .essay ::selection { background: var(--cut-bg); }
+.side { position: sticky; top: 1rem; max-height: calc(100vh - 2rem); overflow: auto; }
+.side details { border-bottom: 1px solid var(--rule); padding: .7rem 0; }
+.side summary { font-weight: 600; font-size: 14px; cursor: pointer; }
+.list { list-style: none; padding: 0; margin: .5rem 0 0; font-size: 13.5px; line-height: 1.45; }
+.list li { padding: .35rem 0; }
+.who { font-weight: 600; }
+.cut-q { text-decoration: line-through; text-decoration-color: var(--cut); }
+.cuts summary { color: var(--accent); }
+.person { display: grid; grid-template-columns: minmax(0, 1fr) 7rem auto; gap: .4rem; align-items: center; }
+.person input[type="text"] { padding: .35rem .5rem; font-size: 14px; }
+.opt { display: flex; gap: .5rem; align-items: center; font-size: 13.5px; margin: .45rem 0; }
+.sel-bar { position: absolute; z-index: 30; display: flex; gap: .35rem; padding: .3rem; border-radius: 999px; background: var(--paper); box-shadow: 0 6px 24px rgba(0,0,0,.18); }
+.sel-bar button { min-height: 36px; padding: .5rem .9rem; }
+.publish iframe { width: 100%; height: 78vh; border: 1px solid var(--rule); border-radius: 12px; background: var(--paper); }
+.pub-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; align-items: center; margin-bottom: 1rem; }
+.pub-head .actions { margin: 0; }
+@media (max-width: 900px) {
+  .review { grid-template-columns: minmax(0, 1fr); }
+  .side { position: static; max-height: none; }
+  .ver { grid-template-columns: minmax(0, 1fr); }
+}
+.sel-bar[hidden] { display: none; }

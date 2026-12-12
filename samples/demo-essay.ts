@@ -122,16 +122,25 @@ export const DEMO_REDACTIONS: RedactionFile = {
 
 export const DEMO_PRIVATE_TEXT = [PRIVATE, "This feels like a different essay"];
 
-export function demoBundle(): { bundle: Bundle; files: OutputFile[] } {
-  const people = new PeopleRegistry();
-  const snaps = [
+export const DEMO_SOURCES_CSV = SOURCES;
+export const DEMO_ABOUT =
+  "I wrote this over a month of bad sleep. Most of the work was cutting: the first draft tried to be about three things at once, and Sam kept asking which one I meant.";
+
+/** The demo's four snapshots as .docx bytes (also used by the studio's "Try the demo"). */
+export function demoSnapshots(): { id: string; label: string; date: string; bytes: Uint8Array }[] {
+  return [
     { id: "v1", label: "First draft", date: "2026-10-03", bytes: draft1() },
     { id: "v2", label: "With Sam’s edits", date: "2026-10-11", bytes: draft2() },
     { id: "v3", label: "Restructured", date: "2026-10-19", bytes: draft3() },
     { id: "v4", label: "Published", date: "2026-11-02", bytes: draft4() },
   ];
+}
+
+export function demoBundle(): { bundle: Bundle; files: OutputFile[] } {
+  const people = new PeopleRegistry();
+  const snaps = demoSnapshots();
   const drafts = snaps.map((s) => parseDocx(s.bytes, { id: s.id, label: s.label, date: s.date, people }).draft);
-  const project = { drafts, people: people.list(), sources: parseSourcesFile(SOURCES, "sources.csv"), about: "I wrote this over a month of bad sleep. Most of the work was cutting: the first draft tried to be about three things at once, and Sam kept asking which one I meant." };
+  const project = { drafts, people: people.list(), sources: parseSourcesFile(SOURCES, "sources.csv"), about: DEMO_ABOUT };
   const redacted = applyRedactions(project, DEMO_REDACTIONS, {
     slug: "demo",
     title: "Small Hours",

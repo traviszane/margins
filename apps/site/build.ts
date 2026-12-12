@@ -12,18 +12,13 @@ import { sitePageFiles, selfHostFolder, singleFileHtml, ROBOTS, type ViewerAsset
 import { esc, fmtDate } from "../viewer/src/markup.js";
 import { statsLine } from "../../packages/core/src/og.js";
 import { svgToPng } from "./og-png.js";
+import { FONT_NAMES } from "../viewer/src/fonts.js";
 import { demoBundle } from "../../samples/demo-essay.js";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const DIST = join(ROOT, "dist");
 
-export const FONT_FILES = [
-  ["@fontsource-variable/newsreader/files/newsreader-latin-opsz-normal.woff2", "newsreader-latin-opsz-normal.woff2"],
-  ["@fontsource-variable/newsreader/files/newsreader-latin-ext-opsz-normal.woff2", "newsreader-latin-ext-opsz-normal.woff2"],
-  ["@fontsource-variable/newsreader/files/newsreader-latin-opsz-italic.woff2", "newsreader-latin-opsz-italic.woff2"],
-  ["@fontsource-variable/inter/files/inter-latin-wght-normal.woff2", "inter-latin-wght-normal.woff2"],
-  ["@fontsource-variable/inter/files/inter-latin-ext-wght-normal.woff2", "inter-latin-ext-wght-normal.woff2"],
-] as const;
+export const FONT_FILES = FONT_NAMES.map((name) => [`${name.startsWith("inter") ? "@fontsource-variable/inter" : "@fontsource-variable/newsreader"}/files/${name}`, name] as const);
 
 export async function viewerAssets(): Promise<ViewerAssets> {
   const out = await esbuild({
@@ -91,7 +86,7 @@ export async function buildSite({ includeExports = false } = {}) {
     writeFiles(join(DIST, slug), sitePageFiles(e.bundle, e.files, a, { assetsBase: "/assets/", home: "/", preload }));
   }
 
-  await buildStudioSpike(a);
+  await buildStudio();
 
   writeFileSync(join(DIST, "index.html"), indexHtml(essays.map((e) => e.bundle), demo.bundle));
   writeFileSync(join(DIST, "robots.txt"), ROBOTS);
@@ -113,12 +108,13 @@ function googleConfig() {
   return { clientId: env.GOOGLE_CLIENT_ID ?? "", apiKey: env.GOOGLE_API_KEY ?? "", appId: env.GOOGLE_APP_ID ?? "" };
 }
 
-async function buildStudioSpike(_a: ViewerAssets) {
-  const dir = join(DIST, "studio", "spike");
+async function buildStudio() {
+  const dir = join(DIST, "studio");
   mkdirSync(dir, { recursive: true });
-  const js = await esbuild({ entryPoints: [join(ROOT, "apps/studio/src/spike.ts")], bundle: true, minify: true, format: "iife", target: "es2020", write: false });
-  writeFileSync(join(dir, "spike.js"), js.outputFiles[0]!.text);
-  const html = readFileSync(join(ROOT, "apps/studio/spike.html"), "utf8").replace("__GOOGLE__", JSON.stringify(googleConfig()).replace(/</g, "\\u003c"));
+  const js = await esbuild({ entryPoints: [join(ROOT, "apps/studio/src/studio.ts")], bundle: true, minify: true, format: "iife", target: "es2020", write: false, legalComments: "none" });
+  writeFileSync(join(dir, "studio.js"), js.outputFiles[0]!.text);
+  writeFileSync(join(dir, "studio.css"), readFileSync(join(ROOT, "apps/studio/studio.css")));
+  const html = readFileSync(join(ROOT, "apps/studio/index.html"), "utf8").replace("__GOOGLE__", JSON.stringify(googleConfig()).replace(/</g, "\\u003c"));
   writeFileSync(join(dir, "index.html"), html);
 }
 
@@ -132,7 +128,7 @@ const HEADERS = () => `/*
 
 /studio/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; img-src 'self' data: https://*.googleusercontent.com https://*.gstatic.com; font-src 'self'; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' 'unsafe-inline' https://apis.google.com https://accounts.google.com; frame-src https://docs.google.com https://accounts.google.com https://content.googleapis.com; connect-src https://www.googleapis.com https://docs.google.com https://*.googleusercontent.com https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com https://*.gstatic.com https://ssl.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' 'unsafe-inline' https://apis.google.com https://accounts.google.com; frame-src https://docs.google.com https://accounts.google.com https://content.googleapis.com; connect-src 'self' https://www.googleapis.com https://docs.google.com https://*.googleusercontent.com https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

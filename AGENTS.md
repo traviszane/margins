@@ -8,8 +8,7 @@ Gemini CLI, Codex, Cursor, etc.). `CLAUDE.md` only imports this file. Keep this 
 **Margins** turns an essay's Google Doc history into a public "process page": the final essay
 with its drafts, edits, margin notes and sources. It's open source (MIT) and lives at
 margins.traviszane.com. The owner is Travis Zane; he links a process page from every essay in his
-newsletter Sleepover (sleepover.life). Other writers use it too. Writers bring in .docx snapshots (or, later,
-a Google Doc) in the **studio**, a local-first editor in the browser. There they review and
+newsletter Sleepover (sleepover.life). Other writers use it too. Writers connect a Google Doc in the **studio** (`/studio/`), a local-first editor in the browser. There they review and
 **cut** anything private, then publish or download a static process page built only from the
 redacted export. Plan and decisions: `docs/plan.md` (§0 overrides the rest).
 
@@ -21,12 +20,14 @@ Node 22+, Python 3.11+ and `make`.
 make setup    # npm ci + Python venv + pre-commit hook (runs make test)
 make test     # TypeScript core incl. canary tests, typecheck, Python tests. Offline.
 make build    # static site in dist/ (index, /demo/, /<slug>/ for each essays/<slug>/)
-make dev      # build + serve dist/ at http://localhost:4321 (demo: /demo/)
+make dev      # build + serve dist/ at http://localhost:4321 (demo: /demo/, studio: /studio/)
 make mcp      # start the local MCP server on stdio
 npx tsx scripts/screenshots.ts   # desktop/mobile, light/dark shots into private/screenshots (needs make dev + Chrome)
 ```
 
-Coming in later steps: the studio (`/studio/`) and `make publish`.
+Google connect needs `GOOGLE_CLIENT_ID`, `GOOGLE_API_KEY` and `GOOGLE_APP_ID` (project number) in
+`.env`; the build writes them into the studio page (they are public by design). "Try it with a demo
+essay" works without them. Coming later: hosted publishing and `make publish`.
 
 ## Folder map
 
@@ -41,6 +42,7 @@ Coming in later steps: the studio (`/studio/`) and `make publish`.
 | `packages/core/src/scan.ts` | Searches output files for secrets in every encoding (tests, publish) |
 | `packages/core/test/` | Vitest suite; `canary.test.ts` is required; `fixtures/` builds .docx in code |
 | `apps/viewer/src/` | Process page: `markup.ts` (shared HTML), `render.ts` (full page), `client/main.ts` (cards, scrubber, compare), `styles.css`, `package.ts` (site page, self-host folder, single file), `badge.ts` |
+| `apps/studio/` | Studio: `src/studio.ts` (versions → review & cut → details → preview & download), `src/google.ts` (sign-in, picker, revisions), `src/png.ts` (social image in the browser) |
 | `apps/site/` | `build.ts` (site → `dist/`), `og-png.ts` (SVG → PNG with resvg), `public/` |
 | `samples/demo-essay.ts` | Demo essay built through the real redaction pipeline |
 | `scripts/` | `serve.ts` (local static server), `screenshots.ts` |
@@ -85,10 +87,13 @@ Coming in later steps: the studio (`/studio/`) and `make publish`.
     full names (initials unless the writer chooses a name). The parser never reads
     `docProps/app.xml`, `people.xml`, `customXml` or `settings.xml`.
 14. **Drafts never leave the writer's computer.** No uploads of drafts, no analytics and no
-    third-party scripts on studio pages. Only redacted bundles are ever sent or committed.
+    third-party scripts on studio pages, except Google's sign-in and picker scripts, loaded only
+    after the writer clicks Connect. Only redacted bundles are ever sent or committed.
     `.gitignore` blocks `.docx` and `redactions*.json` (those files quote the cut text).
 15. **No AI on drafts.** Never pass draft content to `ask()` or any model.
-16. **Canary tests must pass** (`packages/core/test/canary.test.ts`). Any new output format (HTML,
+16. **Never choose a writer's document for them**, in code or when testing. Only the writer picks a
+    file in Google's picker; tests use the demo essay.
+17. **Canary tests must pass** (`packages/core/test/canary.test.ts`). Any new output format (HTML,
     PNG, zip, single-file HTML) must be added to the files those tests scan.
 
 ## How `ask()` works
