@@ -44,7 +44,7 @@ essay" works without them.
 | `packages/core/src/redact.ts` | `applyRedactions()`: the only code that reads original text |
 | `packages/core/src/bundle.ts` | Redacted project → public `process.json` + files, stats, timeline |
 | `packages/core/src/tabs.ts` | Multi-tab Docs: `tabsFromDocsApi()` reads the tab list (Docs API), `selectTab()` cuts every version down to the chosen tab before redaction |
-| `packages/core/src/sections.ts` | One Doc, several essays: `listSections()` / `selectSection()` drop everything outside the chosen essay before redaction |
+| `packages/core/src/sections.ts` | `trimDraft()` / `peopleIn()`: helpers `tabs.ts` uses to drop everything outside the chosen tab |
 | `packages/core/src/textdiff.ts` | Word diff that stays fast on long Docs (paragraphs first, then words) |
 | `packages/core/src/og.ts` | Social image / badge SVG from title + stats |
 | `packages/core/src/media.ts` | Strips image metadata (EXIF, XMP, text chunks) byte-level |

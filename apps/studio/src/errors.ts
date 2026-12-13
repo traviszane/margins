@@ -18,7 +18,7 @@ const RULES: { test: RegExp; explain: Explanation }[] = [
       fix: [
         "Reload this page and try again. Margins now handles much larger documents than before.",
         "Choose fewer versions on the first step.",
-        "If the Doc holds several essays, copy the one you want into its own Doc (or its own tab) and use that.",
+        "If the Doc has several tabs, choose only the tab with your essay. Or copy the essay into its own Doc.",
         "Still stuck? Tell us on GitHub what you were doing (don’t paste any of your writing).",
       ],
     },
@@ -27,7 +27,7 @@ const RULES: { test: RegExp; explain: Explanation }[] = [
     test: /out of memory|allocation failed|invalid (array|string) length|array buffer allocation/i,
     explain: {
       what: `The document is too large for your browser to process in one go. ${SAFE}`,
-      fix: ["Choose fewer versions.", "Close other tabs to free up memory, then reload.", "Put the essay you want in its own Doc and use that."],
+      fix: ["Choose fewer versions.", "If the Doc has several tabs, choose only the tab with your essay.", "Close other browser tabs to free up memory, then reload."],
     },
   },
   {

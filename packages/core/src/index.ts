@@ -8,4 +8,3 @@ export { socialImageSvg, statsLine } from "./og.js";
 export { stripImageMetadata } from "./media.js";
 export { scanForSecrets, type SecretHit } from "./scan.js";
 export { paragraphHistory, similarity, blockText, type Version } from "./history.js";
-export { listSections, selectSection, type Section } from "./sections.js";

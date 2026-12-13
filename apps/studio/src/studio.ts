@@ -20,7 +20,6 @@ import { mergeDriveReplies } from "../../../packages/core/src/parse/drive-commen
 import { downloadRevision, listComments, listRevisions, listTabs, pickDoc, signIn, type DocTab, type GoogleConfig, type Revision } from "./google.js";
 import { fontCss, svgToPng } from "./png.js";
 import { errorHtml } from "./errors.js";
-import { listSections, selectSection } from "../../../packages/core/src/sections.js";
 import { selectTab } from "../../../packages/core/src/tabs.js";
 import { call, esc as escA, me, signInButton } from "../../account/src/api.js";
 
@@ -66,12 +65,6 @@ const S = {
   versions: [] as Version[],
   parsed: [] as { key: string; draft: Draft }[],
   people: [] as ParsedProject["people"],
-  /** The whole Doc, before choosing one essay in it. */
-  allParsed: [] as { key: string; draft: Draft }[],
-  allPeople: [] as ParsedProject["people"],
-  /** Essays found in the Doc (top-level headings) and the one this page is for ("" = whole Doc). */
-  sections: [] as string[],
-  section: "",
   file: { version: 1, redactions: [], visibility: {} } as RedactionFile,
   meta: { slug: "", title: "" } as EssayMeta,
   about: "",
@@ -90,8 +83,7 @@ const app = $("#app")!;
 // Local save (this browser only). Holds cut text, so it never leaves the machine.
 
 const docKey = () => `margins:studio:${S.kind}:${S.docId}${S.tabId ? `:tab:${S.tabId}` : ""}`;
-const storeKey = () => `${docKey()}${S.section ? `:essay:${S.section}` : ""}`;
-const sectionKey = () => `${docKey()}:chosen-essay`;
+const storeKey = docKey;
 const tabKey = () => `margins:studio:${S.kind}:${S.docId}:chosen-tab`;
 const tabTitle = () => S.tabs.find((t) => t.id === S.tabId)?.title || "Untitled tab";
 
@@ -198,17 +190,6 @@ async function loadVersions() {
       S.parsed = sel.items;
       S.people = sel.people;
     }
-    S.allParsed = S.parsed;
-    S.allPeople = S.people;
-    S.sections = listSections(S.parsed.at(-1)!.draft).map((x) => x.title);
-    S.section = "";
-    let last = "";
-    try {
-      last = localStorage.getItem(sectionKey()) ?? "";
-    } catch {
-      /* private mode */
-    }
-    if (last && S.sections.includes(last)) chooseSection(last, false);
     guessTitle();
     rebuild();
     S.reviewDraft = -1;
@@ -301,9 +282,6 @@ function chooseTab(id: string) {
   if (S.tabId && S.parsed.length) save();
   S.tabId = id;
   S.parsed = [];
-  S.allParsed = [];
-  S.section = "";
-  S.sections = [];
   try {
     localStorage.setItem(tabKey(), id);
   } catch {
@@ -318,42 +296,8 @@ function guessTitle() {
   const last = S.parsed.at(-1)!.draft;
   const first = last.blocks.find((b) => b.kind !== "image");
   const guess = first && (first.kind === "h1" || first.kind === "h2") ? first.spans.map((s) => (s.change?.type === "del" ? "" : s.text)).join("").trim() : "";
-  S.meta.title = guess || S.section || (S.tabId ? tabTitle() : "") || S.docName || "Untitled essay";
+  S.meta.title = guess || (S.tabId ? tabTitle() : "") || S.docName || "Untitled essay";
   S.meta.slug = slugify(S.meta.title);
-}
-
-/** Use one essay of a multi-essay Doc (or "" for the whole Doc). Cuts and details are kept per essay. */
-function chooseSection(title: string, saveFirst = true) {
-  if (saveFirst) save();
-  S.section = title;
-  try {
-    localStorage.setItem(sectionKey(), title);
-  } catch {
-    /* private mode */
-  }
-  if (title) {
-    const sel = selectSection(S.allParsed, S.allPeople, title);
-    S.parsed = sel.items;
-    S.people = sel.people;
-  } else {
-    S.parsed = S.allParsed;
-    S.people = S.allPeople;
-  }
-  const saved = restore();
-  S.file = saved?.file ?? { version: 1, redactions: [], visibility: {} };
-  S.meta = saved?.meta ?? { slug: "", title: "" };
-  S.about = saved?.about ?? "";
-  S.sourcesText = saved?.sourcesText ?? "";
-  S.reviewDraft = -1;
-}
-
-function sectionPicker(): string {
-  if (S.sections.length < 2) return "";
-  const opts = [`<option value="">The whole ${S.tabId ? "tab" : "Doc"}</option>`, ...S.sections.map((t) => `<option value="${esc(t)}" ${t === S.section ? "selected" : ""}>${esc(t)}</option>`)].join("");
-  const n = S.parsed.length;
-  return `<div class="essay-pick"><label for="essay-pick"><strong>This ${S.tabId ? "tab" : "Doc"} holds ${S.sections.length} essays.</strong> Which one is this page for?</label>
-    <select id="essay-pick" data-essay-pick>${opts}</select>
-    <p class="hint">Found by the top-level headings${S.tabId ? ` in the “${esc(tabTitle())}” tab` : ""}. Everything outside the essay you choose is left out of the page: its text, notes, sources, images and the people who only appear there.${S.section && n < S.allParsed.length ? ` ${S.allParsed.length - n} of your chosen versions don’t have this essay yet, so they’re skipped.` : ""}</p></div>`;
 }
 
 /** Up to 6 versions spread across the history, always the first and the last. */
@@ -472,7 +416,7 @@ function viewReview(): string {
   const vis = S.file.visibility;
   const p = project();
   if (!b) {
-    return `<section class="panel">${sectionPicker()}${S.section && S.parsed.length < 2 ? `<p class="problem" role="alert">Fewer than two of your chosen versions have “${esc(S.section)}”. Go back to step 1 and choose more recent versions.</p>` : ""}${problemsHtml()}${cutsHtml()}</section>`;
+    return `<section class="panel">${problemsHtml()}${cutsHtml()}</section>`;
   }
   const di = S.reviewDraft < 0 || S.reviewDraft >= b.drafts.length ? b.drafts.length - 1 : S.reviewDraft;
   const ctx = makeCtx(b);
@@ -502,7 +446,7 @@ function viewReview(): string {
     .map((d) => `<li><label><input type="checkbox" data-hide-draft="${esc(d.id)}" ${(vis.hiddenDraftIds ?? []).includes(d.id) ? "" : "checked"}> ${esc(d.label || d.date)}</label></li>`)
     .join("");
 
-  return `${sectionPicker()}<div class="review">
+  return `<div class="review">
     <section class="doc">
       <div class="doc-tabs" role="group" aria-label="Draft">${draftTabs}</div>
       <p class="hint">Select any words to cut them from every draft, note and source. Struck-through text was deleted in that draft.</p>
@@ -780,12 +724,6 @@ app.addEventListener("click", async (e) => {
 app.addEventListener("change", async (e) => {
   const t = e.target as HTMLInputElement;
   const d = t.dataset;
-  if ("essayPick" in d) {
-    chooseSection((t as unknown as HTMLSelectElement).value);
-    guessTitle();
-    rebuild();
-    return render();
-  }
   if (d.ver) {
     S.versions[Number(d.ver)]!.include = t.checked;
     save();
