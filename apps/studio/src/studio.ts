@@ -17,10 +17,11 @@ import { draftHtml, esc, makeCtx } from "../../viewer/src/markup.js";
 import { selfHostFolder, singleFileHtml, type ViewerAssets } from "../../viewer/src/package.js";
 import { DEMO_ABOUT, DEMO_SOURCES_CSV, demoSnapshots } from "../../../samples/demo-essay.js";
 import { mergeDriveReplies } from "../../../packages/core/src/parse/drive-comments.js";
-import { downloadRevision, listComments, listRevisions, pickDoc, signIn, type GoogleConfig, type Revision } from "./google.js";
+import { downloadRevision, listComments, listRevisions, listTabs, pickDoc, signIn, type DocTab, type GoogleConfig, type Revision } from "./google.js";
 import { fontCss, svgToPng } from "./png.js";
 import { errorHtml } from "./errors.js";
 import { listSections, selectSection } from "../../../packages/core/src/sections.js";
+import { selectTab } from "../../../packages/core/src/tabs.js";
 import { call, esc as escA, me, signInButton } from "../../account/src/api.js";
 
 declare const MARGINS_GOOGLE: GoogleConfig;
@@ -28,7 +29,7 @@ declare const MARGINS_GOOGLE: GoogleConfig;
 // ---------------------------------------------------------------------------
 // State
 
-type View = "start" | "versions" | "review" | "details" | "publish";
+type View = "start" | "tabs" | "versions" | "review" | "details" | "publish";
 
 interface Version {
   key: string; // Google revision id, or demo id
@@ -57,6 +58,11 @@ const S = {
   token: "",
   docId: "",
   docName: "",
+  /** The Doc's tabs (Google Docs API), and the one this page is for ("" = whole Doc). */
+  tabs: [] as DocTab[],
+  tabId: "",
+  /** Why the tabs couldn't be listed, if they couldn't. */
+  tabNote: "",
   versions: [] as Version[],
   parsed: [] as { key: string; draft: Draft }[],
   people: [] as ParsedProject["people"],
@@ -83,8 +89,11 @@ const app = $("#app")!;
 // ---------------------------------------------------------------------------
 // Local save (this browser only). Holds cut text, so it never leaves the machine.
 
-const storeKey = () => `margins:studio:${S.kind}:${S.docId}${S.section ? `:essay:${S.section}` : ""}`;
-const sectionKey = () => `margins:studio:${S.kind}:${S.docId}:chosen-essay`;
+const docKey = () => `margins:studio:${S.kind}:${S.docId}${S.tabId ? `:tab:${S.tabId}` : ""}`;
+const storeKey = () => `${docKey()}${S.section ? `:essay:${S.section}` : ""}`;
+const sectionKey = () => `${docKey()}:chosen-essay`;
+const tabKey = () => `margins:studio:${S.kind}:${S.docId}:chosen-tab`;
+const tabTitle = () => S.tabs.find((t) => t.id === S.tabId)?.title || "Untitled tab";
 
 function save() {
   if (!S.docId) return;
@@ -175,6 +184,20 @@ async function loadVersions() {
       S.parsed = S.parsed.map((x, i) => ({ key: x.key, draft: merged[i]! }));
     }
     S.people = people.list();
+    if (S.tabId) {
+      busy(`Finding the “${tabTitle()}” tab in each version…`);
+      const sel = selectTab(S.parsed, S.people, S.tabs, S.tabId);
+      if (sel.items.length < 2) {
+        S.parsed = [];
+        return fail(
+          sel.items.length
+            ? `Only one of your chosen versions has the “${tabTitle()}” tab. Choose more versions from after you started writing in it.`
+            : `Margins couldn’t find the “${tabTitle()}” tab in Google’s copies of your chosen versions. Choose more recent versions, or choose another tab.`,
+        );
+      }
+      S.parsed = sel.items;
+      S.people = sel.people;
+    }
     S.allParsed = S.parsed;
     S.allPeople = S.people;
     S.sections = listSections(S.parsed.at(-1)!.draft).map((x) => x.title);
@@ -225,18 +248,69 @@ async function startGoogle() {
     S.kind = "google";
     S.docId = doc.id;
     S.docName = doc.name;
-    const saved = restore();
-    S.versions = revs.map((r) => ({ key: r.id, modified: r.modifiedTime, label: saved?.labels[r.id] ?? "", date: localDay(r.modifiedTime), include: false, rev: r }));
-    const pick = saved?.included.length ? new Set(saved.included) : defaultPicks(S.versions.length);
-    S.versions.forEach((v, i) => (v.include = pick.has(saved?.included.length ? v.key : String(i))));
-    S.file = saved?.file ?? { version: 1, redactions: [], visibility: {} };
-    S.meta = saved?.meta ?? { slug: "", title: "" };
-    S.about = saved?.about ?? "";
-    S.sourcesText = saved?.sourcesText ?? "";
+    S.versions = revs.map((r) => ({ key: r.id, modified: r.modifiedTime, label: "", date: localDay(r.modifiedTime), include: false, rev: r }));
+    S.parsed = [];
+    S.tabs = [];
+    S.tabId = "";
+    S.tabNote = "";
+    busy("Reading the Doc’s tabs…");
+    try {
+      S.tabs = await listTabs(S.token, doc.id);
+    } catch (e) {
+      const m = (e as Error).message;
+      if (/expired/.test(m)) throw e;
+      S.tabNote =
+        m === "TABS_API_OFF"
+          ? "Margins couldn’t list this Doc’s tabs because the Google Docs API isn’t turned on for this copy of Margins, so it will use the whole Doc."
+          : `Margins couldn’t list this Doc’s tabs (${m.replace(/\.$/, "")}), so it will use the whole Doc.`;
+    }
+    // Empty tabs stay in the list: they still mark where other tabs start in older versions.
+    if (S.tabs.filter((t) => t.paragraphs.length).length < 2) S.tabs = [];
+    if (S.tabs.length) {
+      let last = "";
+      try {
+        last = localStorage.getItem(tabKey()) ?? "";
+      } catch {
+        /* private mode */
+      }
+      applySaved();
+      S.tabId = S.tabs.some((t) => t.id === last) ? last : "";
+      return go("tabs");
+    }
+    applySaved();
     go("versions");
   } catch (e) {
     fail((e as Error).message);
   }
+}
+
+/** Versions, labels, cuts and details saved in this browser for this Doc (and tab). */
+function applySaved() {
+  const saved = restore();
+  S.versions.forEach((v) => (v.label = saved?.labels[v.key] ?? ""));
+  const pick = saved?.included.length ? new Set(saved.included) : defaultPicks(S.versions.length);
+  S.versions.forEach((v, i) => (v.include = pick.has(saved?.included.length ? v.key : String(i))));
+  S.file = saved?.file ?? { version: 1, redactions: [], visibility: {} };
+  S.meta = saved?.meta ?? { slug: "", title: "" };
+  S.about = saved?.about ?? "";
+  S.sourcesText = saved?.sourcesText ?? "";
+}
+
+/** Use one tab of a multi-tab Doc. Cuts, labels and details are kept per tab. */
+function chooseTab(id: string) {
+  if (S.tabId && S.parsed.length) save();
+  S.tabId = id;
+  S.parsed = [];
+  S.allParsed = [];
+  S.section = "";
+  S.sections = [];
+  try {
+    localStorage.setItem(tabKey(), id);
+  } catch {
+    /* private mode */
+  }
+  applySaved();
+  go("versions");
 }
 
 function guessTitle() {
@@ -244,7 +318,7 @@ function guessTitle() {
   const last = S.parsed.at(-1)!.draft;
   const first = last.blocks.find((b) => b.kind !== "image");
   const guess = first && (first.kind === "h1" || first.kind === "h2") ? first.spans.map((s) => (s.change?.type === "del" ? "" : s.text)).join("").trim() : "";
-  S.meta.title = guess || S.section || S.docName || "Untitled essay";
+  S.meta.title = guess || S.section || (S.tabId ? tabTitle() : "") || S.docName || "Untitled essay";
   S.meta.slug = slugify(S.meta.title);
 }
 
@@ -275,11 +349,11 @@ function chooseSection(title: string, saveFirst = true) {
 
 function sectionPicker(): string {
   if (S.sections.length < 2) return "";
-  const opts = [`<option value="">The whole Doc</option>`, ...S.sections.map((t) => `<option value="${esc(t)}" ${t === S.section ? "selected" : ""}>${esc(t)}</option>`)].join("");
+  const opts = [`<option value="">The whole ${S.tabId ? "tab" : "Doc"}</option>`, ...S.sections.map((t) => `<option value="${esc(t)}" ${t === S.section ? "selected" : ""}>${esc(t)}</option>`)].join("");
   const n = S.parsed.length;
-  return `<div class="essay-pick"><label for="essay-pick"><strong>This Doc holds ${S.sections.length} essays.</strong> Which one is this page for?</label>
+  return `<div class="essay-pick"><label for="essay-pick"><strong>This ${S.tabId ? "tab" : "Doc"} holds ${S.sections.length} essays.</strong> Which one is this page for?</label>
     <select id="essay-pick" data-essay-pick>${opts}</select>
-    <p class="hint">Found by the Doc’s tabs and top-level headings. Everything outside the essay you choose is left out of the page: its text, notes, sources, images and the people who only appear there.${S.section && n < S.allParsed.length ? ` ${S.allParsed.length - n} of your chosen versions don’t have this essay yet, so they’re skipped.` : ""}</p></div>`;
+    <p class="hint">Found by the top-level headings${S.tabId ? ` in the “${esc(tabTitle())}” tab` : ""}. Everything outside the essay you choose is left out of the page: its text, notes, sources, images and the people who only appear there.${S.section && n < S.allParsed.length ? ` ${S.allParsed.length - n} of your chosen versions don’t have this essay yet, so they’re skipped.` : ""}</p></div>`;
 }
 
 /** Up to 6 versions spread across the history, always the first and the last. */
@@ -335,7 +409,7 @@ function render() {
             `<button type="button" data-go="${v}" ${S.view === v ? 'aria-current="step"' : ""} ${v !== "versions" && !S.parsed.length ? "disabled" : ""}><span>${i + 1}</span>${label}</button>`,
         ).join("")}</nav>`;
   const status = S.busy ? `<p class="status" role="status">${esc(S.busy)}</p>` : S.error ? `<div class="status err" role="alert">${errorHtml(S.error)}</div>` : "";
-  const body = { start: viewStart, versions: viewVersions, review: viewReview, details: viewDetails, publish: viewPublish }[S.view]();
+  const body = { start: viewStart, tabs: viewTabs, versions: viewVersions, review: viewReview, details: viewDetails, publish: viewPublish }[S.view]();
   app.innerHTML = `${nav}${status}${body}`;
   if (S.view === "publish") void preparePublish();
 }
@@ -358,6 +432,21 @@ function viewStart(): string {
   </section>`;
 }
 
+function viewTabs(): string {
+  const words = (t: DocTab) => t.paragraphs.join(" ").split(/\s+/).filter(Boolean).length;
+  const rows = S.tabs
+    .map(
+      (t) => `<li class="tab-row" style="--depth:${Math.min(t.depth, 3)}"><button type="button" data-tab="${esc(t.id)}" ${t.id === S.tabId ? 'aria-current="true"' : ""} ${t.paragraphs.length ? "" : "disabled"}>
+      <span class="tab-title">${esc(t.title || "Untitled tab")}</span><span class="hint">${t.paragraphs.length ? `${words(t).toLocaleString()} words now` : "Empty"}</span></button></li>`,
+    )
+    .join("");
+  return `<section class="panel">
+    <h2>Which tab is the essay in?</h2>
+    <p class="hint"><em>${esc(S.docName)}</em> has ${S.tabs.length} tabs. Margins will use only the tab you choose. The other tabs, with their notes, sources, images and the people who only appear there, are left out of the page.</p>
+    <ul class="tab-list">${rows}</ul>
+  </section>`;
+}
+
 function viewVersions(): string {
   const n = S.versions.filter((v) => v.include).length;
   const rows = S.versions
@@ -370,6 +459,8 @@ function viewVersions(): string {
     .join("");
   return `<section class="panel">
     <h2>Which versions tell the story?</h2>
+    ${S.tabId ? `<p class="tab-chosen">Tab: <strong>${esc(tabTitle())}</strong> <button type="button" class="link" data-go="tabs">Change tab</button></p>` : S.tabs.length ? `<p class="tab-chosen">Using the whole Doc, all ${S.tabs.length} tabs. <button type="button" class="link" data-go="tabs">Choose a tab</button></p>` : ""}
+    ${S.tabNote ? `<p class="hint" role="note">${esc(S.tabNote)}</p>` : ""}
     <p class="hint">${S.kind === "google" ? `Google lists ${S.versions.length} saved version${S.versions.length === 1 ? "" : "s"} of <em>${esc(S.docName)}</em>. Google sometimes leaves out older versions of long-edited docs.` : "The demo essay has four versions."} Pick two or more and give each a short label readers will see.</p>
     <ol class="vers">${rows}</ol>
     <div class="actions"><button type="button" class="primary" data-act="load" ${n < 2 ? "disabled" : ""}>Use ${n} version${n === 1 ? "" : "s"}</button></div>
@@ -640,6 +731,7 @@ app.addEventListener("click", async (e) => {
   if (!btn) return;
   const d = btn.dataset;
   if (d.go) return go(d.go as View);
+  if (d.tab) return chooseTab(d.tab);
   if (d.draft) {
     S.reviewDraft = Number(d.draft);
     return render();

@@ -12,6 +12,9 @@ export interface GoogleConfig {
   appId: string;
 }
 
+export type { DocTab } from "../../../packages/core/src/tabs.js";
+import { tabsFromDocsApi, type DocTab } from "../../../packages/core/src/tabs.js";
+
 export interface Revision {
   id: string;
   modifiedTime: string;
@@ -104,4 +107,27 @@ export async function listComments(token: string, fileId: string): Promise<impor
     page = j.nextPageToken ?? "";
   } while (page);
   return out;
+}
+
+/** Paragraph text of one tab, then its tabs inside it (Google allows three levels). */
+function tabFields(level: number): string {
+  const text = "paragraph(elements(textRun(content)))";
+  const body = `documentTab(body(content(${text},table(tableRows(tableCells(content(${text})))))))`;
+  return `tabProperties(tabId,title,nestingLevel),${body}${level > 1 ? `,childTabs(${tabFields(level - 1)})` : ""}`;
+}
+
+/**
+ * The Doc's tabs as they are now, in the order Google exports them. Uses the Docs API with the
+ * same drive.file permission. Throws with a plain message when Google won't say.
+ */
+export async function listTabs(token: string, fileId: string): Promise<DocTab[]> {
+  const q = `includeTabsContent=true&fields=${encodeURIComponent(`tabs(${tabFields(3)})`)}`;
+  const r = await fetch(`https://docs.googleapis.com/v1/documents/${encodeURIComponent(fileId)}?${q}`, { headers: { Authorization: `Bearer ${token}` } });
+  if (r.status === 401) throw new Error("Your Google sign-in expired. Connect again.");
+  if (!r.ok) {
+    const body = await r.text().catch(() => "");
+    if (/SERVICE_DISABLED|has not been used|is disabled/i.test(body)) throw new Error("TABS_API_OFF");
+    throw new Error(`Google didn’t list this Doc’s tabs (${r.status}).`);
+  }
+  return tabsFromDocsApi(await r.json());
 }

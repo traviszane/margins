@@ -29,6 +29,7 @@ Google Picker guides; Docs API `documents.get`.
 | Completeness | — | Google: the list "might be incomplete for files with a large revision history… Older revisions might be omitted". The Version history panel can show more than the API. |
 | Suggestions | In each revision's .docx export as `w:ins` / `w:del` | Verified for the current version; assumed for past revisions (test in the spike). |
 | Comments + replies | `GET /drive/v3/files/{id}/comments?fields=…` | `replies[]` in order, `resolved`, `deleted`, `quotedFileContent.value` (the highlighted text), `createdTime`. **Author email is never populated.** The `anchor` is opaque for Docs ("can't resolve internal document regions"), so Margins anchors a comment by finding its quoted text. |
+| Tabs (multi-tab Docs) | Docs API `documents.get?includeTabsContent=true` with a `fields` mask for tab ids, titles, nesting and paragraph text | Current version only. A revision's .docx export holds **every tab, one after another in tab order**; there is no documented way to export one tab of a past version. So the studio lists the tabs from the Docs API and `selectTab()` (packages/core/src/tabs.ts) finds the chosen tab in each version by its text. Needs the **Google Docs API enabled** in the Cloud project; works with `drive.file`. If it's off, the studio says so and uses the whole Doc. |
 | Current doc with suggestions | Docs API `documents.get?suggestionsViewMode=SUGGESTIONS_INLINE` | Latest version only; no revision parameter. Not needed if revision exports work. |
 
 ### Permission: `drive.file`
@@ -53,14 +54,15 @@ Google Picker guides; Docs API `documents.get`.
 - **Exception to "no third-party scripts on studio pages"**: the two Google scripts above. They load
   only after the writer clicks *Connect Google Doc*, and the studio's CSP allows only Google's hosts
   (`apis.google.com`, `accounts.google.com`, `content.googleapis.com`, `www.googleapis.com`,
-  `docs.google.com`). Before the click, the studio page makes no network requests at all.
+  `docs.googleapis.com`, `docs.google.com`). Before the click, the studio page makes no network requests at all.
 - `quotedFileContent` is used only to anchor comments and is never exported. Cuts apply to it like
   any other text.
 - Revision `lastModifyingUser` emails, if present, are dropped at parse time like every other email.
 
 ## Studio flow
 
-1. **Connect**: sign in with Google (`drive.file`), pick the doc.
+1. **Connect**: sign in with Google (`drive.file`), pick the doc. If it has two or more tabs, pick
+   the tab the essay is in (tabs inside tabs are listed indented). Cuts and labels are saved per tab.
 2. **Versions**: Margins lists revisions (often hundreds) and pre-selects a sensible few: one per
    writing day, plus the latest. The writer adds or removes versions and labels them ("First draft",
    "After Sam's edits"). Version labels and dates come from here.
@@ -83,8 +85,8 @@ Google Picker guides; Docs API `documents.get`.
    when the earliest version is missing. If needed, they can add a Word download of an early copy.
 3. **Revision granularity**: unknown until tested on a real essay; the version picker handles both
    "too many" and "too few".
-4. **Google OAuth app setup** (one-time, Travis's Google account): a Cloud project, enabling the Drive
-   and Picker APIs, OAuth consent screen (app name, privacy policy, homepage on margins.traviszane.com),
+4. **Google OAuth app setup** (one-time, Travis's Google account): a Cloud project, enabling the Drive,
+   Picker and Docs APIs, OAuth consent screen (app name, privacy policy, homepage on margins.traviszane.com),
    an API key and a web client ID. While unverified, sign-in shows "unverified app" and is capped at
    100 users. Brand verification for a non-sensitive scope is free.
 

@@ -169,7 +169,7 @@ const HEADERS = () => `/*
 
 /studio/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com https://*.gstatic.com https://ssl.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' ${googleScriptHash()} https://apis.google.com https://accounts.google.com; frame-src https://docs.google.com https://accounts.google.com https://content.googleapis.com; connect-src 'self' https://www.googleapis.com https://docs.google.com https://*.googleusercontent.com https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
+  Content-Security-Policy: default-src 'self'; img-src 'self' data: blob: https://*.googleusercontent.com https://*.gstatic.com https://ssl.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' ${googleScriptHash()} https://apis.google.com https://accounts.google.com; frame-src https://docs.google.com https://accounts.google.com https://content.googleapis.com; connect-src 'self' https://www.googleapis.com https://docs.googleapis.com https://docs.google.com https://*.googleusercontent.com https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'none'
 
 /account/*
   ! Content-Security-Policy

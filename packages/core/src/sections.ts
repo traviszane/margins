@@ -1,6 +1,6 @@
-// One Doc, several essays: a newsletter Doc often holds every issue, one per tab or per top-level
-// heading. Google's Word export puts all tabs in one file, so the studio finds the essays by their
-// headings and lets the writer pick one. Everything outside the chosen essay is dropped here,
+// One Doc (or one tab), several essays: a newsletter Doc often holds every issue under its own
+// top-level heading. The studio finds the essays by their headings and lets the writer pick one.
+// Tabs are chosen earlier, by tabs.ts. Everything outside the chosen essay is dropped here,
 // before redaction, so it never reaches any output: its text, notes, sources, images and the
 // people who only appear there.
 
@@ -56,6 +56,11 @@ export function selectSection<T extends { draft: Draft }>(items: readonly T[], p
     kept.push({ ...item, draft: trimDraft(item.draft, item.draft.blocks.slice(sec.start, sec.end)) });
   }
 
+  return { items: kept, people: peopleIn(kept, people) };
+}
+
+/** The people who still appear (as an editor or in a note) in what's left. */
+export function peopleIn(kept: readonly { draft: Draft }[], people: readonly Person[]): Person[] {
   const used = new Set<string>();
   const noteWho = (n: Note) => {
     if (n.personId) used.add(n.personId);
@@ -65,10 +70,11 @@ export function selectSection<T extends { draft: Draft }>(items: readonly T[], p
     for (const b of draft.blocks) for (const s of b.spans) if (s.change?.personId) used.add(s.change.personId);
     draft.notes.forEach(noteWho);
   }
-  return { items: kept, people: people.filter((p) => used.has(p.id)) };
+  return people.filter((p) => used.has(p.id));
 }
 
-function trimDraft(d: Draft, blocks: Block[]): Draft {
+/** Keeps only `blocks` and the notes, sources and media they use. */
+export function trimDraft(d: Draft, blocks: Block[]): Draft {
   const notes = new Set<string>();
   const sources = new Set<string>();
   const media = new Set<string>();
