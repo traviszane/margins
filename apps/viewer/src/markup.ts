@@ -1,7 +1,7 @@
 // HTML for a process page, as strings. Used at build time (static HTML) and in the browser
 // (scrubber, compare view), so both render identically. Input is always the public Bundle.
 
-import { diffWordsWithSpace } from "diff";
+import { wordDiffParts as diffWordsWithSpace } from "../../../packages/core/src/textdiff.js";
 import type { Block, Bundle, Note, Span } from "../../../packages/core/src/types.js";
 import { paragraphHistory, blockText, type Version } from "../../../packages/core/src/history.js";
 

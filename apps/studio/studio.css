@@ -11,6 +11,9 @@
 .actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin: 1.4rem 0; }
 .studio button, .file-btn { font: 600 14px/1 var(--sans); padding: .75rem 1.1rem; border-radius: 999px; border: 1px solid var(--rule); background: var(--paper-2); color: var(--ink); cursor: pointer; min-height: 44px; }
 .studio button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.studio a.button { display: inline-flex; align-items: center; font: 600 14px/1 var(--sans); padding: .75rem 1.1rem; border-radius: 999px; background: var(--ink); color: var(--paper); text-decoration: none; min-height: 44px; }
+.studio button.danger { border-color: #b3261e; color: #b3261e; }
+.studio .panel h2 { font: 600 1.05rem/1.3 var(--sans); margin: 2rem 0 .4rem; }
 .studio button:disabled { opacity: .45; cursor: not-allowed; }
 .studio button.link { background: none; border: 0; padding: 0 .2rem; min-height: 0; color: var(--accent); font-weight: 600; font-size: 13px; }
 .studio button:focus-visible, .studio input:focus-visible, .studio textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -69,3 +72,11 @@
 .req blockquote { margin: .5rem 0; padding-left: .8rem; border-left: 2px solid var(--rule); font-family: var(--serif); }
 .list.big { font-size: 15px; }
 .form label input + input { margin-top: .4rem; }
+.err-help { margin-top: .5rem; font: 400 14px/1.5 var(--sans); color: var(--ink-2); }
+.err-help summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.err-help ul { margin: .3rem 0 0; padding-left: 1.2rem; }
+.err-help p { margin: .4rem 0; }
+.essay-pick { background: var(--paper-2); border: 1px solid var(--rule); border-radius: 12px; padding: 1rem 1.1rem; margin: 0 0 1.2rem; }
+.essay-pick label { display: block; font: 400 15px/1.4 var(--sans); margin-bottom: .5rem; }
+.essay-pick select { font: 500 15px/1.2 var(--sans); padding: .55rem .7rem; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); min-height: 44px; max-width: 100%; }
+.essay-pick .hint { margin: .6rem 0 0; }

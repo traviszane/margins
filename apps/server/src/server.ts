@@ -238,6 +238,20 @@ async function api(req: Request, env: Env, url: URL): Promise<Response> {
     return json({ ok: true, url: base });
   }
 
+  if (path === "/account" && req.method === "DELETE") {
+    const s = await needSession(req, env);
+    const w = await env.DB.prepare("SELECT handle FROM writers WHERE sub = ?").bind(s.sub).first<{ handle: string | null }>();
+    const stmts = [env.DB.prepare("DELETE FROM writers WHERE sub = ?").bind(s.sub)];
+    if (w?.handle)
+      stmts.push(
+        env.DB.prepare("DELETE FROM pages WHERE handle = ?").bind(w.handle),
+        env.DB.prepare("DELETE FROM media WHERE handle = ?").bind(w.handle),
+        env.DB.prepare("DELETE FROM reports WHERE handle = ?").bind(w.handle),
+      );
+    await env.DB.batch(stmts);
+    return json({ ok: true }, 200, { "set-cookie": clearCookie(secure) });
+  }
+
   const del = path.match(/^\/pages\/([a-z0-9-]{1,80})$/);
   if (del && req.method === "DELETE") {
     const s = await needSession(req, env);

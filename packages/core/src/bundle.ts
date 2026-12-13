@@ -1,7 +1,7 @@
 // Build the public process bundle from a RedactedProject. Nothing in this file can see the
 // original drafts: it only accepts RedactedProject.
 
-import { diffWordsWithSpace } from "diff";
+import { wordDiffParts } from "./textdiff.js";
 import type { Block, Bundle, Draft, EssayMeta, Note, OutputFile, RedactedProject, Source, Stats, TimelineEntry } from "./types.js";
 import { countWords, daysBetween } from "./text.js";
 import { allNotes } from "./redact.js";
@@ -26,7 +26,7 @@ export function fullText(d: Pick<Draft, "blocks">): string {
 export function wordDiff(a: string, b: string): { added: number; removed: number } {
   let added = 0;
   let removed = 0;
-  for (const part of diffWordsWithSpace(a, b)) {
+  for (const part of wordDiffParts(a, b)) {
     if (part.added) added += countWords(part.value);
     else if (part.removed) removed += countWords(part.value);
   }

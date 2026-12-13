@@ -13,7 +13,7 @@ export function stripImageMetadata(bytes: Uint8Array, contentType: string): Uint
 /** Keep only the segments needed to decode: SOI, DQT, SOF, DHT, DRI, SOS + scan data, EOI. APPn (incl. EXIF/XMP) and COM go. */
 function stripJpeg(b: Uint8Array): Uint8Array {
   if (b[0] !== 0xff || b[1] !== 0xd8) return new Uint8Array(0);
-  const out: number[] = [0xff, 0xd8];
+  const out: Uint8Array[] = [new Uint8Array([0xff, 0xd8])];
   let i = 2;
   while (i + 4 <= b.length) {
     if (b[i] !== 0xff) return new Uint8Array(0);
@@ -25,16 +25,16 @@ function stripJpeg(b: Uint8Array): Uint8Array {
     const isCom = marker === 0xfe;
     // Keep APP0 (JFIF) only if it's a bare JFIF header without a thumbnail.
     const keepJfif = marker === 0xe0 && len === 16;
-    if ((!isApp && !isCom) || keepJfif) out.push(...seg);
+    if ((!isApp && !isCom) || keepJfif) out.push(seg);
     i += 2 + len;
     if (marker === 0xda) {
       // Start of scan: copy entropy-coded data through EOI.
-      out.push(...b.subarray(i));
-      return new Uint8Array(out);
+      out.push(b.subarray(i));
+      return concat(out);
     }
   }
-  out.push(0xff, 0xd9);
-  return new Uint8Array(out);
+  out.push(new Uint8Array([0xff, 0xd9]));
+  return concat(out);
 }
 
 const PNG_KEEP = new Set(["IHDR", "PLTE", "IDAT", "IEND", "tRNS", "gAMA", "cHRM", "sRGB", "iCCP", "sBIT", "pHYs"]);
@@ -85,10 +85,10 @@ function stripWebp(b: Uint8Array): Uint8Array {
 /** GIF: drop comment (0xFE) and application/plain-text extensions except NETSCAPE looping. */
 function stripGif(b: Uint8Array): Uint8Array {
   if (String.fromCharCode(b[0]!, b[1]!, b[2]!) !== "GIF") return new Uint8Array(0);
-  const out: number[] = [];
+  const out: Uint8Array[] = [];
   const flags = b[10]!;
   let i = 13 + (flags & 0x80 ? 3 * (1 << ((flags & 7) + 1)) : 0);
-  out.push(...b.subarray(0, i));
+  out.push(b.subarray(0, i));
   const skipSubBlocks = (j: number) => {
     while (j < b.length && b[j] !== 0) j += b[j]! + 1;
     return j + 1;
@@ -96,24 +96,24 @@ function stripGif(b: Uint8Array): Uint8Array {
   while (i < b.length) {
     const t = b[i]!;
     if (t === 0x3b) {
-      out.push(0x3b);
+      out.push(new Uint8Array([0x3b]));
       break;
     }
     if (t === 0x21) {
       const label = b[i + 1]!;
       const end = skipSubBlocks(i + 2);
       const isNetscape = label === 0xff && String.fromCharCode(...b.subarray(i + 3, i + 14)) === "NETSCAPE2.0";
-      if (label === 0xf9 || isNetscape) out.push(...b.subarray(i, end));
+      if (label === 0xf9 || isNetscape) out.push(b.subarray(i, end));
       i = end;
     } else if (t === 0x2c) {
       const lf = b[i + 9]!;
       let j = i + 10 + (lf & 0x80 ? 3 * (1 << ((lf & 7) + 1)) : 0);
       j = skipSubBlocks(j + 1);
-      out.push(...b.subarray(i, j));
+      out.push(b.subarray(i, j));
       i = j;
     } else return new Uint8Array(0);
   }
-  return new Uint8Array(out);
+  return concat(out);
 }
 
 function concat(parts: Uint8Array[]): Uint8Array {

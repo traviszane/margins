@@ -12,6 +12,7 @@ import { sitePageFiles, selfHostFolder, singleFileHtml, ROBOTS, type ViewerAsset
 import { esc, fmtDate } from "../viewer/src/markup.js";
 import { statsLine } from "../../packages/core/src/og.js";
 import { svgToPng } from "./og-png.js";
+import { FAVICON_SVG, ICON_LINKS, SITE_OG_SVG, pngToIco } from "./brand.js";
 import { FONT_NAMES } from "../viewer/src/fonts.js";
 import { demoBundle } from "../../samples/demo-essay.js";
 
@@ -90,6 +91,7 @@ export async function buildSite({ includeExports = false } = {}) {
   await buildAppPage("account", "apps/account/src/account.ts", "Your account");
   await buildAppPage("account/report", "apps/account/src/report.ts", "Report a page");
   await buildAppPage("admin", "apps/admin/src/admin.ts", "Admin");
+  await buildAppPage("disconnect", "apps/account/src/disconnect.ts", "Disconnect & erase all data");
 
   writeFileSync(join(DIST, "index.html"), indexHtml(essays.map((e) => e.bundle), demo.bundle));
   writeFileSync(join(DIST, "robots.txt"), ROBOTS);
@@ -98,6 +100,10 @@ export async function buildSite({ includeExports = false } = {}) {
   writeFileSync(join(DIST, "_headers"), HEADERS());
   writeFileSync(join(DIST, "404.html"), notFound());
   cpSync(join(ROOT, "apps/site/public"), DIST, { recursive: true });
+  writeFileSync(join(DIST, "favicon.svg"), FAVICON_SVG);
+  writeFileSync(join(DIST, "favicon.ico"), pngToIco(svgToPng(FAVICON_SVG, ROOT, 32), 32));
+  writeFileSync(join(DIST, "apple-touch-icon.png"), svgToPng(FAVICON_SVG.replace('rx="13"', 'rx="0"'), ROOT, 180));
+  writeFileSync(join(DIST, "og.png"), svgToPng(SITE_OG_SVG, ROOT, 1200));
   versionAssets(DIST);
   return { essays: essays.length };
 }
@@ -143,9 +149,12 @@ async function buildAppPage(path: string, entry: string, title: string) {
 <title>${title} · Margins</title><meta name="robots" content="noindex, noai, noimageai"><meta name="color-scheme" content="light dark">
 <link rel="stylesheet" href="/assets/viewer.css"><link rel="stylesheet" href="/studio/studio.css"></head>
 <body class="studio"><header class="topbar"><a class="brand" href="/">Margins</a><span class="top-note"><a href="/studio/">Studio</a> · <a href="/account/">Account</a></span></header>
-<main id="app"><p class="status">Loading…</p></main>${googleScript()}<script src="app.js"></script></body></html>`,
+<main id="app"><p class="status">Loading…</p></main><footer class="footer"><p><a href="/terms/">Terms</a> · <a href="/privacy/">Privacy</a> · <a href="/disconnect/">Disconnect & erase all data</a></p></footer>${googleScript()}<script src="app.js"></script></body></html>`,
   );
 }
+
+const APP_CSP = () =>
+  `default-src 'self'; img-src 'self' data: https://*.googleusercontent.com https://*.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' ${googleScriptHash()} https://accounts.google.com; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`;
 
 const HEADERS = () => `/*
   X-Content-Type-Options: nosniff
@@ -164,11 +173,15 @@ const HEADERS = () => `/*
 
 /account/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; img-src 'self' data: https://*.googleusercontent.com https://*.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' ${googleScriptHash()} https://accounts.google.com; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  Content-Security-Policy: ${APP_CSP()}
+
+/disconnect/*
+  ! Content-Security-Policy
+  Content-Security-Policy: ${APP_CSP()}
 
 /admin/*
   ! Content-Security-Policy
-  Content-Security-Policy: default-src 'self'; img-src 'self' data: https://*.googleusercontent.com https://*.gstatic.com; font-src 'self' data:; style-src 'self' 'unsafe-inline' https://accounts.google.com; script-src 'self' ${googleScriptHash()} https://accounts.google.com; frame-src https://accounts.google.com; connect-src 'self' https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  Content-Security-Policy: ${APP_CSP()}
   X-Robots-Tag: noindex
 
 /assets/*
@@ -188,7 +201,8 @@ function versionAssets(dir: string, root = dir) {
     if (name.isDirectory()) versionAssets(path, root);
     else if (name.name.endsWith(".html")) {
       const html = readFileSync(path, "utf8");
-      const out = html.replace(/\b(href|src)="([^"?#:]+\.(?:css|js))"/g, (m, attr: string, url: string) => {
+      const withIcons = html.includes('rel="icon"') ? html : html.replace(/<meta charset="utf-8">/i, (m) => m + ICON_LINKS);
+      const out = withIcons.replace(/\b(href|src)="([^"?#:]+\.(?:css|js))"/g, (m, attr: string, url: string) => {
         const file = url.startsWith("/") ? join(root, url) : join(dirname(path), url);
         if (!existsSync(file)) return m;
         const v = createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 10);
@@ -210,7 +224,7 @@ function indexHtml(essays: Bundle[], demo: Bundle): string {
 <title>Margins: share the process behind your writing</title>
 <meta name="description" content="Share the process behind your writing: the drafts, the edits, the sources, and all of the notes in the margins.">
 <meta property="og:title" content="Margins"><meta property="og:description" content="Share the process behind your writing: the drafts, the edits, the sources, and all of the notes in the margins.">
-<meta property="og:image" content="/demo/og.png"><meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://margins.traviszane.com/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Margins: share the process behind your writing."><meta property="og:url" content="https://margins.traviszane.com/"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image">
 <meta name="robots" content="noai, noimageai"><meta name="color-scheme" content="light dark">
 <link rel="preload" href="/assets/fonts/newsreader-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/viewer.css"><link rel="stylesheet" href="/site.css">
@@ -231,7 +245,7 @@ function indexHtml(essays: Bundle[], demo: Bundle): string {
     <p class="ix-links"><a href="/demo/">See a demo</a> · <a href="/studio/">Open the studio</a> · <a href="/account/">Request to publish here</a> · <a href="https://github.com/traviszane/margins">GitHub</a></p>
   </section>
 </main>
-<footer class="footer"><p>Made by <a href="https://traviszane.com">Travis Zane</a>. Essays and process pages © their writers. All rights reserved. Not for AI training.</p><p>Margins is open source under the MIT license. <a href="/terms/">Terms</a> · <a href="/privacy/">Privacy</a></p></footer>
+<footer class="footer"><p>Made by <a href="https://traviszane.com">Travis Zane</a>. Essays and process pages © their writers. All rights reserved. Not for AI training.</p><p>Margins is open source under the MIT license. <a href="/terms/">Terms</a> · <a href="/privacy/">Privacy</a> · <a href="/disconnect/">Disconnect & erase all data</a></p></footer>
 </body></html>
 `.replace(/<a ([^>]*?)href="(https?:\/\/[^"]*)"/g, '<a $1href="$2" target="_blank" rel="noopener"'); // links to other sites open a new tab
   void demo;

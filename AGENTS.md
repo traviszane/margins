@@ -43,6 +43,8 @@ essay" works without them.
 | `packages/core/src/parse/` | `docx.ts` (.docx → Draft), `sources-file.ts` (CSV / Markdown sources) |
 | `packages/core/src/redact.ts` | `applyRedactions()`: the only code that reads original text |
 | `packages/core/src/bundle.ts` | Redacted project → public `process.json` + files, stats, timeline |
+| `packages/core/src/sections.ts` | One Doc, several essays: `listSections()` / `selectSection()` drop everything outside the chosen essay before redaction |
+| `packages/core/src/textdiff.ts` | Word diff that stays fast on long Docs (paragraphs first, then words) |
 | `packages/core/src/og.ts` | Social image / badge SVG from title + stats |
 | `packages/core/src/media.ts` | Strips image metadata (EXIF, XMP, text chunks) byte-level |
 | `packages/core/src/scan.ts` | Searches output files for secrets in every encoding (tests, publish) |
@@ -50,10 +52,10 @@ essay" works without them.
 | `apps/viewer/src/` | Process page: `markup.ts` (shared HTML), `render.ts` (full page), `client/main.ts` (cards, scrubber, compare), `styles.css`, `package.ts` (site page, self-host folder, single file), `badge.ts` |
 | `apps/studio/` | Studio: `src/studio.ts` (versions → review & cut → details → preview & download), `src/google.ts` (sign-in, picker, revisions), `src/png.ts` (social image in the browser) |
 | `apps/server/src/` | Hosted publishing (Cloudflare Pages Functions + D1): `server.ts` (`/api/*`, `/@handle/<slug>/`), `auth.ts` (Google ID token, signed cookie). Re-validates and re-renders every upload; never serves writer HTML |
-| `apps/account/`, `apps/admin/` | Signed-in pages: request to publish, your pages, report a page; admin approvals |
+| `apps/account/`, `apps/admin/` | Signed-in pages: request to publish, your pages, report a page, `/disconnect/` (remove Google access, erase browser data, delete account); admin approvals |
 | `packages/core/src/validate.ts` | `validateBundle()`: rebuilds an uploaded bundle field by field; `checkMedia()` |
 | `functions/`, `migrations/`, `wrangler.toml` | Pages Functions entry, D1 schema, Cloudflare config |
-| `apps/site/` | `build.ts` (site → `dist/`), `og-png.ts` (SVG → PNG with resvg), `public/` |
+| `apps/site/` | `build.ts` (site → `dist/`), `og-png.ts` (SVG → PNG with resvg), `brand.ts` (favicon, home social image), `public/` |
 | `samples/demo-essay.ts` | Demo essay built through the real redaction pipeline |
 | `scripts/` | `serve.ts` (local static server), `screenshots.ts` |
 | `docs/` | `plan.md`, `google-import.md` (Google API findings), later `how-it-works.md` |

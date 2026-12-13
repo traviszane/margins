@@ -39,23 +39,49 @@ export function paragraphHistory(drafts: readonly BundleDraft[], target = drafts
   const out = new Map<string, Version[]>();
   const draft = drafts[target];
   if (!draft) return out;
+
+  // Per earlier draft: exact-text lookup and a word → blocks index, so each paragraph is compared
+  // only with paragraphs that share words with it (fast on long documents).
+  interface Entry { b: Block; text: string; words: Set<string> }
+  const index = drafts.map((d) => {
+    const entries: Entry[] = d.blocks.filter((b) => b.kind !== "image").map((b) => ({ b, text: blockText(b), words: words(blockText(b)) }));
+    const exact = new Map<string, Entry>();
+    const byWord = new Map<string, number[]>();
+    entries.forEach((e, k) => {
+      if (!exact.has(e.text)) exact.set(e.text, e);
+      for (const w of e.words) (byWord.get(w) ?? byWord.set(w, []).get(w)!).push(k);
+    });
+    return { entries, exact, byWord };
+  });
+
+  const bestIn = (i: number, text: string): Entry | undefined => {
+    const ix = index[i]!;
+    const same = ix.exact.get(text);
+    if (same) return same;
+    const W = words(text);
+    const common = new Map<number, number>();
+    for (const w of W) for (const k of ix.byWord.get(w) ?? []) common.set(k, (common.get(k) ?? 0) + 1);
+    let best: { e: Entry; score: number } | undefined;
+    for (const [k, c] of common) {
+      const e = ix.entries[k]!;
+      const score = (2 * c) / (W.size + e.words.size);
+      if (score >= threshold && (!best || score > best.score)) best = { e, score };
+    }
+    if (!best && !W.size) return ix.entries.find((e) => !e.words.size);
+    return best?.e;
+  };
+
   for (const block of draft.blocks) {
     if (block.kind === "image") continue;
     const chain: Version[] = [{ draftId: draft.id, blockId: block.id, text: blockText(block) }];
     let current = chain[0]!.text;
     for (let i = target - 1; i >= 0; i--) {
-      let best: { b: Block; score: number } | undefined;
-      for (const b of drafts[i]!.blocks) {
-        if (b.kind === "image") continue;
-        const score = similarity(current, blockText(b));
-        if (score >= threshold && (!best || score > best.score)) best = { b, score };
-      }
-      if (!best) break;
-      const text = blockText(best.b);
-      const v = { draftId: drafts[i]!.id, blockId: best.b.id, text };
-      if (text !== chain[0]!.text) chain.unshift(v);
+      const found = bestIn(i, current);
+      if (!found) break;
+      const v = { draftId: drafts[i]!.id, blockId: found.b.id, text: found.text };
+      if (found.text !== chain[0]!.text) chain.unshift(v);
       else chain[0] = v; // same wording, earlier draft: record where it first appeared
-      current = text;
+      current = found.text;
     }
     out.set(block.id, chain);
   }

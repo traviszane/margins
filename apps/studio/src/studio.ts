@@ -19,6 +19,8 @@ import { DEMO_ABOUT, DEMO_SOURCES_CSV, demoSnapshots } from "../../../samples/de
 import { mergeDriveReplies } from "../../../packages/core/src/parse/drive-comments.js";
 import { downloadRevision, listComments, listRevisions, pickDoc, signIn, type GoogleConfig, type Revision } from "./google.js";
 import { fontCss, svgToPng } from "./png.js";
+import { errorHtml } from "./errors.js";
+import { listSections, selectSection } from "../../../packages/core/src/sections.js";
 import { call, esc as escA, me, signInButton } from "../../account/src/api.js";
 
 declare const MARGINS_GOOGLE: GoogleConfig;
@@ -58,6 +60,12 @@ const S = {
   versions: [] as Version[],
   parsed: [] as { key: string; draft: Draft }[],
   people: [] as ParsedProject["people"],
+  /** The whole Doc, before choosing one essay in it. */
+  allParsed: [] as { key: string; draft: Draft }[],
+  allPeople: [] as ParsedProject["people"],
+  /** Essays found in the Doc (top-level headings) and the one this page is for ("" = whole Doc). */
+  sections: [] as string[],
+  section: "",
   file: { version: 1, redactions: [], visibility: {} } as RedactionFile,
   meta: { slug: "", title: "" } as EssayMeta,
   about: "",
@@ -75,7 +83,8 @@ const app = $("#app")!;
 // ---------------------------------------------------------------------------
 // Local save (this browser only). Holds cut text, so it never leaves the machine.
 
-const storeKey = () => `margins:studio:${S.kind}:${S.docId}`;
+const storeKey = () => `margins:studio:${S.kind}:${S.docId}${S.section ? `:essay:${S.section}` : ""}`;
+const sectionKey = () => `margins:studio:${S.kind}:${S.docId}:chosen-essay`;
 
 function save() {
   if (!S.docId) return;
@@ -166,13 +175,18 @@ async function loadVersions() {
       S.parsed = S.parsed.map((x, i) => ({ key: x.key, draft: merged[i]! }));
     }
     S.people = people.list();
-    if (!S.meta.title) {
-      const last = S.parsed.at(-1)!.draft;
-      const first = last.blocks.find((b) => b.kind !== "image");
-      const guess = first && (first.kind === "h1" || first.kind === "h2") ? first.spans.map((s) => (s.change?.type === "del" ? "" : s.text)).join("").trim() : "";
-      S.meta.title = guess || S.docName || "Untitled essay";
-      S.meta.slug = slugify(S.meta.title);
+    S.allParsed = S.parsed;
+    S.allPeople = S.people;
+    S.sections = listSections(S.parsed.at(-1)!.draft).map((x) => x.title);
+    S.section = "";
+    let last = "";
+    try {
+      last = localStorage.getItem(sectionKey()) ?? "";
+    } catch {
+      /* private mode */
     }
+    if (last && S.sections.includes(last)) chooseSection(last, false);
+    guessTitle();
     rebuild();
     S.reviewDraft = -1;
     go("review");
@@ -223,6 +237,49 @@ async function startGoogle() {
   } catch (e) {
     fail((e as Error).message);
   }
+}
+
+function guessTitle() {
+  if (S.meta.title || !S.parsed.length) return;
+  const last = S.parsed.at(-1)!.draft;
+  const first = last.blocks.find((b) => b.kind !== "image");
+  const guess = first && (first.kind === "h1" || first.kind === "h2") ? first.spans.map((s) => (s.change?.type === "del" ? "" : s.text)).join("").trim() : "";
+  S.meta.title = guess || S.section || S.docName || "Untitled essay";
+  S.meta.slug = slugify(S.meta.title);
+}
+
+/** Use one essay of a multi-essay Doc (or "" for the whole Doc). Cuts and details are kept per essay. */
+function chooseSection(title: string, saveFirst = true) {
+  if (saveFirst) save();
+  S.section = title;
+  try {
+    localStorage.setItem(sectionKey(), title);
+  } catch {
+    /* private mode */
+  }
+  if (title) {
+    const sel = selectSection(S.allParsed, S.allPeople, title);
+    S.parsed = sel.items;
+    S.people = sel.people;
+  } else {
+    S.parsed = S.allParsed;
+    S.people = S.allPeople;
+  }
+  const saved = restore();
+  S.file = saved?.file ?? { version: 1, redactions: [], visibility: {} };
+  S.meta = saved?.meta ?? { slug: "", title: "" };
+  S.about = saved?.about ?? "";
+  S.sourcesText = saved?.sourcesText ?? "";
+  S.reviewDraft = -1;
+}
+
+function sectionPicker(): string {
+  if (S.sections.length < 2) return "";
+  const opts = [`<option value="">The whole Doc</option>`, ...S.sections.map((t) => `<option value="${esc(t)}" ${t === S.section ? "selected" : ""}>${esc(t)}</option>`)].join("");
+  const n = S.parsed.length;
+  return `<div class="essay-pick"><label for="essay-pick"><strong>This Doc holds ${S.sections.length} essays.</strong> Which one is this page for?</label>
+    <select id="essay-pick" data-essay-pick>${opts}</select>
+    <p class="hint">Found by the Doc’s tabs and top-level headings. Everything outside the essay you choose is left out of the page: its text, notes, sources, images and the people who only appear there.${S.section && n < S.allParsed.length ? ` ${S.allParsed.length - n} of your chosen versions don’t have this essay yet, so they’re skipped.` : ""}</p></div>`;
 }
 
 /** Up to 6 versions spread across the history, always the first and the last. */
@@ -277,7 +334,7 @@ function render() {
           ([v, label], i) =>
             `<button type="button" data-go="${v}" ${S.view === v ? 'aria-current="step"' : ""} ${v !== "versions" && !S.parsed.length ? "disabled" : ""}><span>${i + 1}</span>${label}</button>`,
         ).join("")}</nav>`;
-  const status = S.busy ? `<p class="status" role="status">${esc(S.busy)}</p>` : S.error ? `<p class="status err" role="alert">${esc(S.error)}</p>` : "";
+  const status = S.busy ? `<p class="status" role="status">${esc(S.busy)}</p>` : S.error ? `<div class="status err" role="alert">${errorHtml(S.error)}</div>` : "";
   const body = { start: viewStart, versions: viewVersions, review: viewReview, details: viewDetails, publish: viewPublish }[S.view]();
   app.innerHTML = `${nav}${status}${body}`;
   if (S.view === "publish") void preparePublish();
@@ -324,7 +381,7 @@ function viewReview(): string {
   const vis = S.file.visibility;
   const p = project();
   if (!b) {
-    return `<section class="panel">${problemsHtml()}${cutsHtml()}</section>`;
+    return `<section class="panel">${sectionPicker()}${S.section && S.parsed.length < 2 ? `<p class="problem" role="alert">Fewer than two of your chosen versions have “${esc(S.section)}”. Go back to step 1 and choose more recent versions.</p>` : ""}${problemsHtml()}${cutsHtml()}</section>`;
   }
   const di = S.reviewDraft < 0 || S.reviewDraft >= b.drafts.length ? b.drafts.length - 1 : S.reviewDraft;
   const ctx = makeCtx(b);
@@ -354,7 +411,7 @@ function viewReview(): string {
     .map((d) => `<li><label><input type="checkbox" data-hide-draft="${esc(d.id)}" ${(vis.hiddenDraftIds ?? []).includes(d.id) ? "" : "checked"}> ${esc(d.label || d.date)}</label></li>`)
     .join("");
 
-  return `<div class="review">
+  return `${sectionPicker()}<div class="review">
     <section class="doc">
       <div class="doc-tabs" role="group" aria-label="Draft">${draftTabs}</div>
       <p class="hint">Select any words to cut them from every draft, note and source. Struck-through text was deleted in that draft.</p>
@@ -388,7 +445,7 @@ function cutsHtml(): string {
 }
 
 function problemsHtml(): string {
-  if (S.buildError) return `<div class="problem" role="alert"><strong>Something went wrong building the page.</strong> ${esc(S.buildError)}</div>`;
+  if (S.buildError) return `<div class="problem" role="alert">${errorHtml(S.buildError, "Something went wrong building the page.")}</div>`;
   if (!S.problems.length) return "";
   return `<div class="problem" role="alert"><strong>Fix these before going on.</strong> Nothing is published while a cut doesn’t match.<ul>${S.problems
     .map((p) => `<li>${esc(p.message)}</li>`)
@@ -479,7 +536,7 @@ async function preparePublish() {
     const host = $("#host");
     if (host) host.innerHTML = `<p class="hint">Or host it on Margins at margins.traviszane.com/@you/${esc(bundle.essay.slug)}. Only the page above is sent: no drafts, no cut list.</p><button type="button" data-act="publish">Publish on Margins</button>`;
   } catch (e) {
-    box.innerHTML = `<div class="problem" role="alert">${esc((e as Error).message)}</div>`;
+    box.innerHTML = `<div class="problem" role="alert">${errorHtml((e as Error).message)}</div>`;
   }
 }
 
@@ -520,7 +577,7 @@ async function publishHosted() {
       <textarea readonly rows="2">See the process: ${escA(res.url)}</textarea>`);
   } catch (e) {
     const err = e as Error & { data?: { full?: boolean } };
-    say(`<div class="problem" role="alert">${escA(err.message)}${err.data?.full ? " Use “Download page folder” above." : ""}</div>`);
+    say(`<div class="problem" role="alert">${err.data?.full ? `${escA(err.message)} Use “Download page folder” above.` : errorHtml(err.message)}</div>`);
   }
 }
 
@@ -631,6 +688,12 @@ app.addEventListener("click", async (e) => {
 app.addEventListener("change", async (e) => {
   const t = e.target as HTMLInputElement;
   const d = t.dataset;
+  if ("essayPick" in d) {
+    chooseSection((t as unknown as HTMLSelectElement).value);
+    guessTitle();
+    rebuild();
+    return render();
+  }
   if (d.ver) {
     S.versions[Number(d.ver)]!.include = t.checked;
     save();
