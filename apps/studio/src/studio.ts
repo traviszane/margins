@@ -20,7 +20,8 @@ import { mergeDriveReplies } from "../../../packages/core/src/parse/drive-commen
 import { downloadRevision, listComments, listRevisions, listTabs, pickDoc, signIn, type DocTab, type GoogleConfig, type Revision } from "./google.js";
 import { fontCss, svgToPng } from "./png.js";
 import { errorHtml } from "./errors.js";
-import { selectTab } from "../../../packages/core/src/tabs.js";
+import { selectTabs } from "../../../packages/core/src/tabs.js";
+import { cutsForKept, docSections, excludeSections, OPENING, type DocSection } from "../../../packages/core/src/sections.js";
 import { call, esc as escA, me, signInButton } from "../../account/src/api.js";
 
 declare const MARGINS_GOOGLE: GoogleConfig;
@@ -47,6 +48,8 @@ interface Saved {
   sourcesText: string;
   labels: Record<string, string>;
   included: string[];
+  /** Keys of sections switched off (see docSections). */
+  sectionsOff?: string[];
 }
 
 const S = {
@@ -57,9 +60,16 @@ const S = {
   token: "",
   docId: "",
   docName: "",
-  /** The Doc's tabs (Google Docs API), and the one this page is for ("" = whole Doc). */
+  /** The Doc's tabs (Google Docs API), and the ones this page is for (none = whole Doc). */
   tabs: [] as DocTab[],
-  tabId: "",
+  tabIds: [] as string[],
+  /** Tabs ticked on the tabs screen, before "Use". */
+  tabPick: new Set<string>(),
+  /** The chosen tabs' drafts before switching sections off, the Doc's sections, and those off. */
+  whole: [] as { key: string; draft: Draft }[],
+  wholePeople: [] as ParsedProject["people"],
+  sectionList: [] as DocSection[],
+  sectionsOff: [] as string[],
   /** Why the tabs couldn't be listed, if they couldn't. */
   tabNote: "",
   versions: [] as Version[],
@@ -82,10 +92,16 @@ const app = $("#app")!;
 // ---------------------------------------------------------------------------
 // Local save (this browser only). Holds cut text, so it never leaves the machine.
 
-const docKey = () => `margins:studio:${S.kind}:${S.docId}${S.tabId ? `:tab:${S.tabId}` : ""}`;
+const docKey = () => `margins:studio:${S.kind}:${S.docId}${S.tabIds.length ? `:tab:${S.tabIds.join("+")}` : ""}`;
 const storeKey = docKey;
 const tabKey = () => `margins:studio:${S.kind}:${S.docId}:chosen-tab`;
-const tabTitle = () => S.tabs.find((t) => t.id === S.tabId)?.title || "Untitled tab";
+const tabName = (id: string) => S.tabs.find((t) => t.id === id)?.title || "Untitled tab";
+/** “A”, “A” and “B”, or “A”, “B” and 2 more. */
+function tabsLabel(ids = S.tabIds): string {
+  const q = ids.map((id) => `“${tabName(id)}”`);
+  if (q.length <= 2) return q.join(" and ");
+  return q.length === 3 ? `${q[0]}, ${q[1]} and ${q[2]}` : `${q[0]}, ${q[1]} and ${q.length - 2} more`;
+}
 
 function save() {
   if (!S.docId) return;
@@ -96,6 +112,7 @@ function save() {
     sourcesText: S.sourcesText,
     labels: Object.fromEntries(S.versions.filter((v) => v.label).map((v) => [v.key, v.label])),
     included: S.versions.filter((v) => v.include).map((v) => v.key),
+    sectionsOff: S.sectionsOff,
   };
   try {
     localStorage.setItem(storeKey(), JSON.stringify(data));
@@ -144,9 +161,11 @@ function rebuild() {
   if (!S.parsed.length) return;
   const p = project();
   try {
-    S.problems = checkRedactions(p, S.file, S.meta);
+    // Cuts whose text is now only in switched-off sections have nothing left to cut.
+    const file = S.sectionsOff.length ? cutsForKept(S.file, S.whole.map((x) => x.draft), p.drafts, [p.about, S.sourcesText, S.meta.title, S.meta.description ?? ""]) : S.file;
+    S.problems = checkRedactions(p, file, S.meta);
     if (S.problems.length) return;
-    const redacted = applyRedactions(p, S.file, S.meta);
+    const redacted = applyRedactions(p, file, S.meta);
     S.bundle = buildBundle(redacted);
     S.files = bundleOutputFiles(S.bundle);
   } catch (e) {
@@ -176,20 +195,26 @@ async function loadVersions() {
       S.parsed = S.parsed.map((x, i) => ({ key: x.key, draft: merged[i]! }));
     }
     S.people = people.list();
-    if (S.tabId) {
-      busy(`Finding the “${tabTitle()}” tab in each version…`);
-      const sel = selectTab(S.parsed, S.people, S.tabs, S.tabId);
+    if (S.tabIds.length) {
+      const one = S.tabIds.length === 1;
+      busy(`Finding ${tabsLabel()} in each version…`);
+      const sel = selectTabs(S.parsed, S.people, S.tabs, S.tabIds);
       if (sel.items.length < 2) {
         S.parsed = [];
         return fail(
           sel.items.length
-            ? `Only one of your chosen versions has the “${tabTitle()}” tab. Choose more versions from after you started writing in it.`
-            : `Margins couldn’t find the “${tabTitle()}” tab in Google’s copies of your chosen versions. Choose more recent versions, or choose another tab.`,
+            ? `Only one of your chosen versions has ${tabsLabel()}. Choose more versions from after you started writing ${one ? "in it" : "in them"}.`
+            : `Margins couldn’t find ${tabsLabel()} in Google’s copies of your chosen versions. Choose more recent versions, or choose ${one ? "another tab" : "other tabs"}.`,
         );
       }
       S.parsed = sel.items;
       S.people = sel.people;
     }
+    S.whole = S.parsed;
+    S.wholePeople = S.people;
+    S.sectionList = docSections(S.whole.map((x) => x.draft)).list;
+    S.sectionsOff = S.sectionsOff.filter((k) => S.sectionList.some((x) => x.key === k));
+    applySections();
     guessTitle();
     rebuild();
     S.reviewDraft = -1;
@@ -212,6 +237,7 @@ function startDemo() {
   S.meta = saved?.meta ?? { slug: "small-hours", title: "Small Hours" };
   S.about = saved?.about ?? DEMO_ABOUT;
   S.sourcesText = saved?.sourcesText ?? DEMO_SOURCES_CSV;
+  S.sectionsOff = saved?.sectionsOff ?? [];
   go("versions");
 }
 
@@ -232,7 +258,7 @@ async function startGoogle() {
     S.versions = revs.map((r) => ({ key: r.id, modified: r.modifiedTime, label: "", date: localDay(r.modifiedTime), include: false, rev: r }));
     S.parsed = [];
     S.tabs = [];
-    S.tabId = "";
+    S.tabIds = [];
     S.tabNote = "";
     busy("Reading the Doc’s tabs…");
     try {
@@ -255,7 +281,9 @@ async function startGoogle() {
         /* private mode */
       }
       applySaved();
-      S.tabId = S.tabs.some((t) => t.id === last) ? last : "";
+      S.tabIds = parseTabIds(last).filter((id) => S.tabs.some((t) => t.id === id));
+      S.tabPick = new Set(S.tabIds);
+      if (S.tabIds.length) applySaved();
       return go("tabs");
     }
     applySaved();
@@ -275,15 +303,29 @@ function applySaved() {
   S.meta = saved?.meta ?? { slug: "", title: "" };
   S.about = saved?.about ?? "";
   S.sourcesText = saved?.sourcesText ?? "";
+  S.sectionsOff = saved?.sectionsOff ?? [];
 }
 
-/** Use one tab of a multi-tab Doc. Cuts, labels and details are kept per tab. */
-function chooseTab(id: string) {
-  if (S.tabId && S.parsed.length) save();
-  S.tabId = id;
+/** Saved tab choice: a JSON list, or one tab id from before several tabs could be chosen. */
+function parseTabIds(raw: string): string[] {
+  if (!raw) return [];
+  try {
+    const v: unknown = JSON.parse(raw);
+    if (Array.isArray(v)) return v.filter((x): x is string => typeof x === "string");
+  } catch {
+    /* an old single id */
+  }
+  return [raw];
+}
+
+/** Use some tabs of a multi-tab Doc as one essay (none = the whole Doc). Cuts, labels and details are kept per choice. */
+function chooseTabs(ids: string[]) {
+  if (S.parsed.length) save();
+  S.tabIds = S.tabs.filter((t) => ids.includes(t.id)).map((t) => t.id);
+  S.tabPick = new Set(S.tabIds);
   S.parsed = [];
   try {
-    localStorage.setItem(tabKey(), id);
+    localStorage.setItem(tabKey(), JSON.stringify(S.tabIds));
   } catch {
     /* private mode */
   }
@@ -291,12 +333,46 @@ function chooseTab(id: string) {
   go("versions");
 }
 
+/** Drop the switched-off sections (before redaction), keeping each section's cuts. */
+function applySections() {
+  const sel = excludeSections(S.whole, S.wholePeople, S.sectionsOff);
+  S.parsed = sel.items;
+  S.people = sel.people;
+  S.reviewDraft = -1;
+}
+
+function toggleSection(key: string, on: boolean) {
+  const off = new Set(S.sectionsOff);
+  if (on) off.delete(key);
+  else off.add(key);
+  S.sectionsOff = S.sectionList.filter((x) => off.has(x.key)).map((x) => x.key);
+  applySections();
+  rebuild();
+  render();
+}
+
+function sectionsHtml(): string {
+  if (S.sectionList.length < 2) return "";
+  const off = new Set(S.sectionsOff);
+  const on = S.sectionList.length - off.size;
+  const rows = S.sectionList
+    .map((x) => {
+      const name = x.key === OPENING ? "Text before the first heading" : x.title;
+      return `<li><label><input type="checkbox" data-section="${esc(x.key)}" ${off.has(x.key) ? "" : "checked"}><span class="${x.key === OPENING ? "muted" : ""}">${esc(name)}</span>${x.inLatest ? "" : ' <span class="hint">only in older versions</span>'}</label></li>`;
+    })
+    .join("");
+  return `<details class="sections" ${off.size ? "open" : ""}><summary>Sections <span class="hint">${on} of ${S.sectionList.length} included</span></summary>
+    <p class="hint">Found by the top-level headings. Switch off any section to leave it out of the page: its text, notes, sources, images and the people who only appear there.</p>
+    <ul class="section-list">${rows}</ul>
+    ${S.parsed.length < S.whole.length ? `<p class="hint">${S.whole.length - S.parsed.length} of your chosen versions only have switched-off sections, so they’re left out.</p>` : ""}</details>`;
+}
+
 function guessTitle() {
   if (S.meta.title || !S.parsed.length) return;
   const last = S.parsed.at(-1)!.draft;
   const first = last.blocks.find((b) => b.kind !== "image");
   const guess = first && (first.kind === "h1" || first.kind === "h2") ? first.spans.map((s) => (s.change?.type === "del" ? "" : s.text)).join("").trim() : "";
-  S.meta.title = guess || (S.tabId ? tabTitle() : "") || S.docName || "Untitled essay";
+  S.meta.title = guess || (S.tabIds.length === 1 ? tabName(S.tabIds[0]!) : "") || S.docName || "Untitled essay";
   S.meta.slug = slugify(S.meta.title);
 }
 
@@ -380,14 +456,17 @@ function viewTabs(): string {
   const words = (t: DocTab) => t.paragraphs.join(" ").split(/\s+/).filter(Boolean).length;
   const rows = S.tabs
     .map(
-      (t) => `<li class="tab-row" style="--depth:${Math.min(t.depth, 3)}"><button type="button" data-tab="${esc(t.id)}" ${t.id === S.tabId ? 'aria-current="true"' : ""} ${t.paragraphs.length ? "" : "disabled"}>
-      <span class="tab-title">${esc(t.title || "Untitled tab")}</span><span class="hint">${t.paragraphs.length ? `${words(t).toLocaleString()} words now` : "Empty"}</span></button></li>`,
+      (t) => `<li class="tab-row" style="--depth:${Math.min(t.depth, 3)}"><label>
+      <input type="checkbox" data-tab-pick="${esc(t.id)}" ${S.tabPick.has(t.id) ? "checked" : ""} ${t.paragraphs.length ? "" : "disabled"}>
+      <span class="tab-title">${esc(t.title || "Untitled tab")}</span><span class="hint">${t.paragraphs.length ? `${words(t).toLocaleString()} words now` : "Empty"}</span></label></li>`,
     )
     .join("");
+  const n = S.tabPick.size;
   return `<section class="panel">
-    <h2>Which tab is the essay in?</h2>
-    <p class="hint"><em>${esc(S.docName)}</em> has ${S.tabs.length} tabs. Margins will use only the tab you choose. The other tabs, with their notes, sources, images and the people who only appear there, are left out of the page.</p>
+    <h2>Which tabs are the essay in?</h2>
+    <p class="hint"><em>${esc(S.docName)}</em> has ${S.tabs.length} tabs. Tick one, or several to make them one essay, in the order they appear in the Doc. The other tabs, with their notes, sources, images and the people who only appear there, are left out of the page.</p>
     <ul class="tab-list">${rows}</ul>
+    <div class="actions"><button type="button" class="primary" data-act="use-tabs" ${n ? "" : "disabled"}>${n ? `Use ${n} tab${n === 1 ? "" : "s"}` : "Tick a tab"}</button><button type="button" data-act="whole-doc">Use the whole Doc</button></div>
   </section>`;
 }
 
@@ -403,7 +482,7 @@ function viewVersions(): string {
     .join("");
   return `<section class="panel">
     <h2>Which versions tell the story?</h2>
-    ${S.tabId ? `<p class="tab-chosen">Tab: <strong>${esc(tabTitle())}</strong> <button type="button" class="link" data-go="tabs">Change tab</button></p>` : S.tabs.length ? `<p class="tab-chosen">Using the whole Doc, all ${S.tabs.length} tabs. <button type="button" class="link" data-go="tabs">Choose a tab</button></p>` : ""}
+    ${S.tabIds.length ? `<p class="tab-chosen">${S.tabIds.length === 1 ? "Tab" : "Tabs"}: <strong>${esc(tabsLabel())}</strong> <button type="button" class="link" data-go="tabs">Change</button></p>` : S.tabs.length ? `<p class="tab-chosen">Using the whole Doc, all ${S.tabs.length} tabs. <button type="button" class="link" data-go="tabs">Choose tabs</button></p>` : ""}
     ${S.tabNote ? `<p class="hint" role="note">${esc(S.tabNote)}</p>` : ""}
     <p class="hint">${S.kind === "google" ? `Google lists ${S.versions.length} saved version${S.versions.length === 1 ? "" : "s"} of <em>${esc(S.docName)}</em>. Google sometimes leaves out older versions of long-edited docs.` : "The demo essay has four versions."} Pick two or more and give each a short label readers will see.</p>
     <ol class="vers">${rows}</ol>
@@ -416,7 +495,7 @@ function viewReview(): string {
   const vis = S.file.visibility;
   const p = project();
   if (!b) {
-    return `<section class="panel">${problemsHtml()}${cutsHtml()}</section>`;
+    return `<section class="panel">${sectionsHtml()}${S.parsed.length ? "" : '<p class="problem" role="alert">Every section is switched off. Switch at least one back on.</p>'}${problemsHtml()}${cutsHtml()}</section>`;
   }
   const di = S.reviewDraft < 0 || S.reviewDraft >= b.drafts.length ? b.drafts.length - 1 : S.reviewDraft;
   const ctx = makeCtx(b);
@@ -446,7 +525,7 @@ function viewReview(): string {
     .map((d) => `<li><label><input type="checkbox" data-hide-draft="${esc(d.id)}" ${(vis.hiddenDraftIds ?? []).includes(d.id) ? "" : "checked"}> ${esc(d.label || d.date)}</label></li>`)
     .join("");
 
-  return `<div class="review">
+  return `${sectionsHtml()}<div class="review">
     <section class="doc">
       <div class="doc-tabs" role="group" aria-label="Draft">${draftTabs}</div>
       <p class="hint">Select any words to cut them from every draft, note and source. Struck-through text was deleted in that draft.</p>
@@ -675,7 +754,8 @@ app.addEventListener("click", async (e) => {
   if (!btn) return;
   const d = btn.dataset;
   if (d.go) return go(d.go as View);
-  if (d.tab) return chooseTab(d.tab);
+  if (d.act === "use-tabs") return chooseTabs([...S.tabPick]);
+  if (d.act === "whole-doc") return chooseTabs([]);
   if (d.draft) {
     S.reviewDraft = Number(d.draft);
     return render();
@@ -724,6 +804,12 @@ app.addEventListener("click", async (e) => {
 app.addEventListener("change", async (e) => {
   const t = e.target as HTMLInputElement;
   const d = t.dataset;
+  if (d.tabPick) {
+    if (t.checked) S.tabPick.add(d.tabPick);
+    else S.tabPick.delete(d.tabPick);
+    return render();
+  }
+  if (d.section !== undefined) return toggleSection(d.section, t.checked);
   if (d.ver) {
     S.versions[Number(d.ver)]!.include = t.checked;
     save();

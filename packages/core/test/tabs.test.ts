@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { PeopleRegistry, parseDocx } from "../src/parse/docx.js";
 import { applyRedactions } from "../src/redact.js";
 import { buildBundle, bundleOutputFiles } from "../src/bundle.js";
-import { selectTab, splitByTabs, tabsFromDocsApi, type DocTab } from "../src/tabs.js";
+import { selectTab, selectTabs, splitByTabs, tabsFromDocsApi, type DocTab } from "../src/tabs.js";
 import { buildDocx, cEnd, cStart, img, link, p, pngWithMetadata, r } from "./fixtures/docx-builder.js";
 
 const BEFORE = {
@@ -129,6 +129,7 @@ describe("choosing one tab of a multi-tab Doc", () => {
     const n = output(notes.items, notes.people).text;
     expect(n).toContain(AFTER.more);
     expect(n).not.toContain("kettle");
+    expect(n).not.toContain("grandmother's clock"); // another tab's deleted wording stays out
     expect(n).not.toContain(BEFORE.text);
 
     const first = selectTab(all.items, all.people, TABS, "t.0");
@@ -136,6 +137,22 @@ describe("choosing one tab of a multi-tab Doc", () => {
     expect(f).toContain(BEFORE.text);
     expect(f).not.toContain("kettle");
     expect(f).not.toContain(AFTER.text);
+  });
+
+  it("combines several tabs into one project, in tab order, leaving out the rest", () => {
+    for (const withTitles of [false, true]) {
+      const all = run(withTitles);
+      const sel = selectTabs(all.items, all.people, TABS, ["t.notes", "t.0"]);
+      expect(sel.items).toHaveLength(3);
+      const { text } = output(sel.items, sel.people);
+      expect(text).toContain(BEFORE.text);
+      expect(text).toContain(AFTER.more);
+      expect(text.indexOf(BEFORE.text)).toBeLessThan(text.indexOf(AFTER.text));
+      for (const line of ESSAY_FINAL) expect(text).not.toContain(line);
+      expect(text).not.toContain("grandmother's clock");
+      expect(text).not.toContain("Nice line.");
+      expect(sel.people.map((x) => x.name)).toEqual([BEFORE.person]);
+    }
   });
 
   it("finds nothing for a tab the versions don't contain", () => {
